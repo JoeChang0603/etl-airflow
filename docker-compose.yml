@@ -36,9 +36,7 @@ services:
       - ./logs:/opt/airflow/logs:z
       - ./plugins:/opt/airflow/plugins
     command: >
-      bash -c "airflow db init &&
-               airflow users create --username admin --password admin \
-               --firstname Admin --lastname User --role Admin --email admin@example.com &&
+      bash -c "airflow db migrate &&
                airflow webserver"
 
   airflow-scheduler:
