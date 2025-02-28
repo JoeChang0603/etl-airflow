@@ -1,3 +1,5 @@
+version: '3'
+
 services:
   postgres:
     image: postgres:17
@@ -11,32 +13,47 @@ services:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow"]
+      interval: 10s
+      retries: 5
 
-  airflow:
+  airflow-webserver:
     image: apache/airflow:2.10.5-python3.9
-    container_name: airflow
+    container_name: airflow-webserver
     restart: always
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
-      # AIRFLOW__WEBSERVER__BASE_URL: http://0.0.0.0:8080
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__WEBSERVER__BASE_URL: http://0.0.0.0:8080
     ports:
       - "8080:8080"
     volumes:
       - ./dags:/opt/airflow/dags
-      - ./logs:/opt/airflow/logs
+      - ./logs:/opt/airflow/logs:z
       - ./plugins:/opt/airflow/plugins
-
     command: >
-      bash -c "mkdir -p /opt/airflow/logs &&
-               chmod -R 777 /opt/airflow/logs &&
-               airflow db init &&
+      bash -c "airflow db init &&
                airflow users create --username admin --password admin \
                --firstname Admin --lastname User --role Admin --email admin@example.com &&
-               airflow scheduler & airflow webserver"
+               airflow webserver"
 
+  airflow-scheduler:
+    image: apache/airflow:2.10.5-python3.9
+    container_name: airflow-scheduler
+    restart: always
+    depends_on:
+      - airflow-webserver
+    environment:
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
+    volumes:
+      - ./dags:/opt/airflow/dags
+      - ./logs:/opt/airflow/logs:z
+      - ./plugins:/opt/airflow/plugins
+    command: airflow scheduler
 
 volumes:
   postgres-data:
