@@ -1,5 +1,3 @@
-version: '3'
-
 services:
   postgres:
     image: postgres:17
@@ -28,13 +26,13 @@ services:
     environment:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
-      AIRFLOW__WEBSERVER__BASE_URL: http://kairosresearch.io/airflow/
     ports:
       - "8080:8080"
     volumes:
       - ./dags:/opt/airflow/dags
       - ./logs:/opt/airflow/logs:z
       - ./plugins:/opt/airflow/plugins
+      - ./airflow.cfg:/opt/airflow/airflow.cfg
     command: >
       bash -c "airflow db migrate &&
                airflow webserver"
@@ -51,6 +49,7 @@ services:
       - ./dags:/opt/airflow/dags
       - ./logs:/opt/airflow/logs:z
       - ./plugins:/opt/airflow/plugins
+      - ./airflow.cfg:/opt/airflow/airflow.cfg
     command: airflow scheduler
 
 volumes:
