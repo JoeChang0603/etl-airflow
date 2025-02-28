@@ -21,9 +21,7 @@ services:
     depends_on:
       - postgres
     environment:
-      # 設定連線字串，連接 PostgreSQL 資料庫
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
-      # 其他環境變數依需求設定（例如 Executor、FERNET_KEY 等）
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
     ports:
       - "8080:8080"
@@ -31,11 +29,16 @@ services:
       - ./dags:/opt/airflow/dags
       - ./logs:/opt/airflow/logs
       - ./plugins:/opt/airflow/plugins
+    user: "${UID}:${GID}"  # Ensure Airflow runs as the current user
+
     command: >
-      bash -c "airflow db init &&
+      bash -c "mkdir -p /opt/airflow/logs &&
+               chmod -R 777 /opt/airflow/logs &&
+               airflow db init &&
                airflow users create --username admin --password admin \
                --firstname Admin --lastname User --role Admin --email admin@example.com &&
                airflow scheduler & airflow webserver"
+
 
 volumes:
   postgres-data:
