@@ -28,7 +28,6 @@ services:
       - ./dags:/opt/airflow/dags
       - ./logs:/opt/airflow/logs
       - ./plugins:/opt/airflow/plugins
-    user: "${UID}:${GID}"  # Ensure Airflow runs as the current user
 
     command: >
       bash -c "mkdir -p /opt/airflow/logs &&
