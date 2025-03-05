@@ -1,10 +1,12 @@
+import sys, os
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(ROOT)
+
 from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python_operator import PythonOperator
 from base.mongo import MongoConnector
 from snapshot.factory import SnapshotFactory
-import pandas as pd
-import time
 
 default_args = {
     'owner': 'airflow',
@@ -21,7 +23,7 @@ def portfolio_snapshot(**kwargs):
 
     for portfolio in active_portfolios:
         snapshot = SnapshotFactory(portfolio).get_handler()
-        snapshot.get_account_summary()
+        snapshot.snapshot_strategy_log()
 
 
 with DAG(
