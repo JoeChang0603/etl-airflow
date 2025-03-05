@@ -16,7 +16,7 @@ services:
       interval: 10s
       retries: 5
   airflow-webserver:
-    image: apache/airflow:2.10.5-python3.9
+    build: .
     container_name: airflow-webserver
     restart: always
     depends_on:
@@ -25,16 +25,18 @@ services:
     environment:
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
       AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__WEBSERVER__BASE_URL: http://0.0.0.0:8080
     ports:
-      - "8081:8080"
+      - "8080:8080"
     volumes:
       - ./dags:/opt/airflow/dags
       - ./logs:/opt/airflow/logs:z
       - ./plugins:/opt/airflow/plugins
-      - ./airflow.cfg:/opt/airflow/airflow.cfg
-    command: airflow webserver
+    command: >
+      bash -c "airflow db migrate &&
+               airflow webserver"
   airflow-scheduler:
-    image: apache/airflow:2.10.5-python3.9
+    build: .
     container_name: airflow-scheduler
     restart: always
     depends_on:
@@ -45,10 +47,13 @@ services:
       - ./dags:/opt/airflow/dags
       - ./logs:/opt/airflow/logs:z
       - ./plugins:/opt/airflow/plugins
-      - ./airflow.cfg:/opt/airflow/airflow.cfg
     command: airflow scheduler
 volumes:
   postgres-data:
+
+
+
+
 
 
 
