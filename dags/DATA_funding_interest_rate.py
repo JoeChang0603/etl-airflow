@@ -67,8 +67,8 @@ def snapshot(**kwargs):
     
     snapshot_data = {
         "exchange": "bybit",
-        "funding_rate_swap": funding_rate_swap,
-        "funding_rate_inverse": funding_rate_inverse,
+        "funding_rate_swap": float(funding_rate_swap),
+        "funding_rate_inverse": float(funding_rate_inverse),
         "usdc_interest_rate": interest_rate,
         "usdc_8h_interest_rate": interest_rate * 8,
         "current_time": datetime.now().replace(second=0, microsecond=0),
