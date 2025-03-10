@@ -30,7 +30,7 @@ with DAG(
     dag_id='DATA_account_summary',
     default_args=default_args,
     description='Snapshot all active account summary',
-    schedule_interval="* * * * *",
+    schedule_interval="*/5 * * * *",
     catchup=False
 ) as dag:
     
