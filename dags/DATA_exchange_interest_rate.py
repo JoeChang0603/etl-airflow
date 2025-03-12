@@ -68,7 +68,7 @@ def interest_rate_snapshot(**kwargs):
             "tw_time": datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
         }
         result.append(interest_snapshot_data)
-    mongo["exchange_funding_rate"].insert_many(result)
+    mongo["exchange_interest_rate"].insert_many(result)
 
     
 
