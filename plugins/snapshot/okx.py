@@ -26,11 +26,11 @@ class OkxSnapshot(SnapshotBase):
         balances = {}
         for currency in balance["details"]:
             balances[currency["ccy"]] = {
-                "total": float(currency["eq"]),
-                "available": float(currency["availEq"]),
-                "notional": float(currency["eqUsd"]),
-                "liability": float(currency["liab"]),
-                "interest": float(currency["interest"]),
+                "total": float(currency["eq"]) if currency["eq"] != "" else 0,
+                "available": float(currency["availEq"]) if currency["availEq"] != "" else 0,
+                "notional": float(currency["eqUsd"]) if currency["eqUsd"] != "" else 0,
+                "liability": float(currency["liab"]) if currency["liab"] != "" else 0,
+                "interest": float(currency["interest"]) if currency["interest"] != "" else 0,
             }
 
         account_summary = AccountSummary(
@@ -70,7 +70,7 @@ class OkxSnapshot(SnapshotBase):
                     unrealized_pnl=float(info["upl"]),
                     unrealized_pnl_ratio=float(info["uplRatio"]),
                     liquidation_price=float(info["liqPx"]),
-                    liability=float(info["liab"]),
+                    liability=float(info["liab"]) if info["liab"] != "" else 0,
                     liability_currency=info["liabCcy"],
                     interest=float(info["interest"]),
                     funding_fee=float(info["fundingFee"]),
