@@ -113,7 +113,6 @@ with DAG(
     catchup=False
 ) as dag:
     
-    # 監控 Parent DAG 1 的指定 Task
     wait_parent1 = ExternalTaskSensor(
         task_id='wait_parent1_task',
         external_dag_id='DATA_account_summary',
@@ -122,7 +121,7 @@ with DAG(
         poke_interval=30,
         mode='reschedule'
     )
-    
+
     process_task = PythonOperator(
         task_id='process_mongo_data',
         python_callable=process_mongo_data,
@@ -130,4 +129,3 @@ with DAG(
     )
 
     wait_parent1 >> process_task
-
