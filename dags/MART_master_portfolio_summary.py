@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python_operator import PythonOperator
+from airflow.sensors.external_task import ExternalTaskSensor
 from base.mongo import MongoConnector
 import pandas as pd
 
@@ -112,11 +113,21 @@ with DAG(
     catchup=False
 ) as dag:
     
+    # 監控 Parent DAG 1 的指定 Task
+    wait_parent1 = ExternalTaskSensor(
+        task_id='wait_parent1_task',
+        external_dag_id='DATA_account_summary',
+        external_task_id='account_summary',
+        timeout=180,
+        poke_interval=30,
+        mode='reschedule'
+    )
+    
     process_task = PythonOperator(
         task_id='process_mongo_data',
         python_callable=process_mongo_data,
         provide_context=True
     )
 
-    process_task
+    wait_parent1 >> process_task
 

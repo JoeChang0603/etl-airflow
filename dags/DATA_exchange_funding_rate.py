@@ -53,7 +53,7 @@ def funding_rate_snapshot(**kwargs):
         }
         interest_snapshot_data = {
             "exchange": exchange,
-            "symbol":"BTC-USDT-INVERSE",
+            "symbol":"BTC-USD-INVERSE",
             "funding_rate": float(funding_rate_inverse),
             "current_time": datetime.now().replace(second=0, microsecond=0),
             "tw_time": datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
