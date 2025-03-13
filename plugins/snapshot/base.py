@@ -10,7 +10,7 @@ class SnapshotBase:
     SNAPSHOT_INTERVAL = int(Env.SNAPSHOT_INTERVAL)
 
     def __init__(self, portfolio):
-        self.mongo = MongoConnector("C_DATA").get_conn()
+        self.mongo = MongoConnector("T_DATA").get_conn()
 
     def snapshot(self):
         raise NotImplementedError

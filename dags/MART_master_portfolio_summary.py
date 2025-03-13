@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python_operator import PythonOperator
+from airflow.sensors.external_task import ExternalTaskSensor
 from base.mongo import MongoConnector
 import pandas as pd
 
@@ -14,7 +15,7 @@ default_args = {
 
 
 def merge_back_mongo(df):
-    db = MongoConnector("C_MART").get_conn()
+    db = MongoConnector("T_MART").get_conn()
     collection = db["master_portfolio_summary"]
     # 依據 master_portfolio 和 current_time 做 upsert 操作，將 DataFrame 中每筆資料寫入 MongoDB
     for idx, row in df.iterrows():
@@ -112,11 +113,32 @@ with DAG(
     catchup=False
 ) as dag:
     
+    # 監控 Parent DAG 1 的指定 Task
+    # wait_parent1 = ExternalTaskSensor(
+    #     task_id='wait_parent1_task',
+    #     external_dag_id='DATA_account_summary',
+    #     external_task_id='account_summary',
+    #     timeout=60,
+    #     poke_interval=15,
+    #     mode='reschedule'
+    # )
+
+    # 監控 Parent DAG 1 的指定 Task
+    wait_parent1 = ExternalTaskSensor(
+        task_id='wait_parent1_task',
+        external_dag_id='DATA_exchange_funding_rate',
+        external_task_id='exchange_funding_rate',
+        timeout=30,
+        poke_interval=5,
+        mode='reschedule'
+    )
+
     process_task = PythonOperator(
         task_id='process_mongo_data',
         python_callable=process_mongo_data,
         provide_context=True
     )
 
-    process_task
+
+    wait_parent1 >> process_task
 
