@@ -13,6 +13,10 @@ default_args = {
     'retry_delay': timedelta(seconds=1)
 }
 
+def floor_to_5min(dt):
+    dt = datetime.strptime(dt, "%Y-%m-%d %H:%M:%S")
+    floored_minute = (dt.minute // 5) * 5
+    return dt.replace(minute=floored_minute, second=0, microsecond=0)
 
 def merge_back_mongo(df):
     db = MongoConnector("C_MART").get_conn()
@@ -89,6 +93,10 @@ def process_mongo_data(**kwargs):
     }
     account_summary = list(account_collection.find(query))
     account_df = pd.DataFrame(account_summary)
+
+    #floor current_time & tw_time to 5 minutes
+    account_df['current_time'] = account_df['current_time'].apply(floor_to_5min)
+    account_df['tw_time'] = account_df['tw_time'].apply(floor_to_5min)
 
     df = pd.merge(portfolio_df,account_df, on="portfolio", how="inner").loc[:, ["portfolio","master_portfolio","current_time","tw_time","total_usd_value","transfer_adjustment","balances"]]
     df['total_usd_value'] = pd.to_numeric(df['total_usd_value'], errors='coerce')
