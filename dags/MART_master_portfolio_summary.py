@@ -14,7 +14,8 @@ default_args = {
 }
 
 def floor_to_5min(dt):
-    #dt = datetime.strptime(dt, "%Y-%m-%d %H:%M:%S")
+    if isinstance(dt, str):
+        dt = datetime.strptime(dt, "%Y-%m-%d %H:%M:%S")
     floored_minute = (dt.minute // 5) * 5
     return dt.replace(minute=floored_minute, second=0, microsecond=0)
 
