@@ -84,7 +84,7 @@ class OkxSnapshot(SnapshotBase):
                 "position_info",
                 [("current_time", 1), ("portfolio", 1)],
             )
-    def floor_to_5min(dt):
+    def floor_to_5min(self,dt):
         if isinstance(dt, str):
             dt = datetime.strptime(dt, "%Y-%m-%d %H:%M:%S")
         floored_minute = (dt.minute // 5) * 5
