@@ -50,9 +50,15 @@ def get_interest_rate(exchange,currency="USDC", vip_level="VIP0"):
     except Exception as e:
         print(f"Error occurred: {str(e)}")
         return None
+    
+def floor_to_5min(dt):
+        if isinstance(dt, str):
+            dt = datetime.strptime(dt, "%Y-%m-%d %H:%M:%S")
+        floored_minute = (dt.minute // 5) * 5
+        return dt.replace(minute=floored_minute, second=0, microsecond=0)
 
 def interest_rate_snapshot(**kwargs):
-    mongo = MongoConnector("T_DATA").get_conn()
+    mongo = MongoConnector("C_DATA").get_conn()
     result = []
     for exchange in exchange_dic:
         usdc_interest_rate = get_interest_rate(exchange,"USDC", "VIP0")
@@ -64,8 +70,8 @@ def interest_rate_snapshot(**kwargs):
             "usdc_8h_interest_rate": usdc_interest_rate * 8,
             "usdt_interest_rate": usdt_interest_rate,
             "usdt_8h_interest_rate": usdt_interest_rate * 8,
-            "current_time": datetime.now().replace(second=0, microsecond=0),
-            "tw_time": datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
+            "current_time":floor_to_5min(datetime.now()),
+            "tw_time":floor_to_5min(datetime.now(tz)).strftime("%Y-%m-%d %H:%M:%S")
         }
         result.append(interest_snapshot_data)
     mongo["exchange_interest_rate"].insert_many(result)

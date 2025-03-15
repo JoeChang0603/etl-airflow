@@ -36,9 +36,15 @@ def get_funding_rate(exchange,symbol, category):
         return funding_rate
     else:
         return None
+    
+def floor_to_5min(dt):
+        if isinstance(dt, str):
+            dt = datetime.strptime(dt, "%Y-%m-%d %H:%M:%S")
+        floored_minute = (dt.minute // 5) * 5
+        return dt.replace(minute=floored_minute, second=0, microsecond=0)
 
 def funding_rate_snapshot(**kwargs):
-    mongo = MongoConnector("T_DATA").get_conn()
+    mongo = MongoConnector("C_DATA").get_conn()
     result = []
     for exchange in exchange_dic:
         funding_rate_swap = get_funding_rate(exchange,"BTCUSDT", "linear")
@@ -48,15 +54,15 @@ def funding_rate_snapshot(**kwargs):
             "exchange": exchange,
             "symbol":"BTC-USDT-SWAP",
             "funding_rate": float(funding_rate_swap),
-            "current_time": datetime.now().replace(second=0, microsecond=0),
-            "tw_time": datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
+            "current_time":floor_to_5min(datetime.now()),
+            "tw_time":floor_to_5min(datetime.now(tz)).strftime("%Y-%m-%d %H:%M:%S")
         }
         interest_snapshot_data = {
             "exchange": exchange,
             "symbol":"BTC-USD-INVERSE",
             "funding_rate": float(funding_rate_inverse),
-            "current_time": datetime.now().replace(second=0, microsecond=0),
-            "tw_time": datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
+            "current_time":floor_to_5min(datetime.now()),
+            "tw_time":floor_to_5min(datetime.now(tz)).strftime("%Y-%m-%d %H:%M:%S")
         }
         result.append(swap_snapshot_data)
         result.append(interest_snapshot_data)
