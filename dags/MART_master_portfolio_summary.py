@@ -118,7 +118,7 @@ with DAG(
     dag_id='MART_master_portfolio_summary',
     default_args=default_args,
     description='Update latest 3 minutes data group sum by master_portfolio',
-    schedule_interval="2-59/5 * * * *'",
+    schedule_interval="2,7,12,17,22,27,32,37,42,47,52,57 * * * *",
     catchup=False
 ) as dag:
     

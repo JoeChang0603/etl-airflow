@@ -83,7 +83,7 @@ with DAG(
     dag_id='MART_funding_interest_rate_profit',
     default_args=default_args,
     description='Get the diff of funding rate and interest rate of every trading symbol in different exchange',
-    schedule_interval="2-59/5 * * * *'",
+    schedule_interval="2,7,12,17,22,27,32,37,42,47,52,57 * * * *",
     catchup=False
 ) as dag:
     
