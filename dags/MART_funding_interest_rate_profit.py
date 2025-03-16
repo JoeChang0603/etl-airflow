@@ -83,7 +83,7 @@ with DAG(
     dag_id='MART_funding_interest_rate_profit',
     default_args=default_args,
     description='Get the diff of funding rate and interest rate of every trading symbol in different exchange',
-    schedule_interval="*/5 * * * *",
+    schedule_interval="2-59/5 * * * *'",
     catchup=False
 ) as dag:
     
@@ -93,7 +93,7 @@ with DAG(
         external_task_id='exchange_funding_rate',
         timeout=180,
         poke_interval=30,
-        mode='poke'
+        mode='reschedule'
     )
 
     wait_parent2 = ExternalTaskSensor(
@@ -102,7 +102,7 @@ with DAG(
         external_task_id='funding_interest_rate',
         timeout=180,
         poke_interval=30,
-        mode='poke'
+        mode='reschedule'
     )
 
     process_task = PythonOperator(

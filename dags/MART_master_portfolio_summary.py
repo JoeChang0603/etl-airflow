@@ -118,7 +118,7 @@ with DAG(
     dag_id='MART_master_portfolio_summary',
     default_args=default_args,
     description='Update latest 3 minutes data group sum by master_portfolio',
-    schedule_interval="*/5 * * * *",
+    schedule_interval="2-59/5 * * * *'",
     catchup=False
 ) as dag:
     
@@ -128,7 +128,7 @@ with DAG(
         external_task_id='account_summary',
         timeout=180,
         poke_interval=30,
-        mode='poke'
+        mode='reschedule'
     )
 
     process_task = PythonOperator(
