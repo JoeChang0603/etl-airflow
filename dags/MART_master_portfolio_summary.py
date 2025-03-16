@@ -118,18 +118,18 @@ with DAG(
     dag_id='MART_master_portfolio_summary',
     default_args=default_args,
     description='Update latest 3 minutes data group sum by master_portfolio',
-    schedule_interval="*/5 * * * *",
+    schedule_interval="2,7,12,17,22,27,32,37,42,47,52,57 * * * *",
     catchup=False
 ) as dag:
     
-    wait_parent1 = ExternalTaskSensor(
-        task_id='wait_parent1_task',
-        external_dag_id='DATA_account_summary',
-        external_task_id='account_summary',
-        timeout=180,
-        poke_interval=30,
-        mode='reschedule'
-    )
+    # wait_parent1 = ExternalTaskSensor(
+    #     task_id='wait_parent1_task',
+    #     external_dag_id='DATA_account_summary',
+    #     external_task_id='account_summary',
+    #     timeout=180,
+    #     poke_interval=30,
+    #     mode='reschedule'
+    # )
 
     process_task = PythonOperator(
         task_id='process_mongo_data',
@@ -137,4 +137,5 @@ with DAG(
         provide_context=True
     )
 
-    wait_parent1 >> process_task
+    #wait_parent1 >> process_task
+    process_task

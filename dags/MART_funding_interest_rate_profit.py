@@ -59,19 +59,15 @@ def process_mongo_data(**kwargs):
 
     result = []
     for idx, row in funding_rate_df.iterrows():
-        usdt_8h_interest_rate = interest_rate_df[interest_rate_df["exchange"]==row['exchange']]['usdt_8h_interest_rate'][0]
+        #usdt_8h_interest_rate = interest_rate_df[interest_rate_df["exchange"]==row['exchange']]['usdt_8h_interest_rate'][0]
         usdc_8h_interest_rate = interest_rate_df[interest_rate_df["exchange"]==row['exchange']]['usdc_8h_interest_rate'][0]
 
-        if row['symbol'].split("-")[-1] == "SWAP":
-            interest_rate = usdt_8h_interest_rate
-        elif row['symbol'].split("-")[-1] == "INVERSE":
-            interest_rate = usdc_8h_interest_rate
         data = {
             "exchange" : row['exchange']
             ,'symbol' : row['symbol']
             ,'funding_rate' : row['funding_rate']
-            ,'interest_rate' : float(interest_rate)
-            ,'expect_profit' : float(row['funding_rate'] - interest_rate)
+            ,'usdc_interest_rate' : float(usdc_8h_interest_rate)
+            ,'expect_profit' : float(row['funding_rate'] - usdc_8h_interest_rate)
             ,'current_time' : row['current_time']
             ,'tw_time' : row['tw_time']
         }
@@ -83,27 +79,27 @@ with DAG(
     dag_id='MART_funding_interest_rate_profit',
     default_args=default_args,
     description='Get the diff of funding rate and interest rate of every trading symbol in different exchange',
-    schedule_interval="*/5 * * * *",
+    schedule_interval="2,7,12,17,22,27,32,37,42,47,52,57 * * * *",
     catchup=False
 ) as dag:
     
-    wait_parent1 = ExternalTaskSensor(
-        task_id='wait_parent1_task',
-        external_dag_id='DATA_exchange_funding_rate',
-        external_task_id='exchange_funding_rate',
-        timeout=180,
-        poke_interval=30,
-        mode='reschedule'
-    )
+    # wait_parent1 = ExternalTaskSensor(
+    #     task_id='wait_parent1_task',
+    #     external_dag_id='DATA_exchange_funding_rate',
+    #     external_task_id='exchange_funding_rate',
+    #     timeout=180,
+    #     poke_interval=30,
+    #     mode='reschedule'
+    # )
 
-    wait_parent2 = ExternalTaskSensor(
-        task_id='wait_parent2_task',
-        external_dag_id='DATA_exchange_interest_rate',
-        external_task_id='funding_interest_rate',
-        timeout=180,
-        poke_interval=30,
-        mode='reschedule'
-    )
+    # wait_parent2 = ExternalTaskSensor(
+    #     task_id='wait_parent2_task',
+    #     external_dag_id='DATA_exchange_interest_rate',
+    #     external_task_id='funding_interest_rate',
+    #     timeout=180,
+    #     poke_interval=30,
+    #     mode='reschedule'
+    # )
 
     process_task = PythonOperator(
         task_id='process_mongo_data',
@@ -111,4 +107,5 @@ with DAG(
         provide_context=True
     )
 
-    [wait_parent1,wait_parent2] >> process_task
+    #[wait_parent1,wait_parent2] >> process_task
+    process_task
