@@ -14,7 +14,7 @@ default_args = {
 }
 
 def merge_back_mongo(df):
-    db = MongoConnector("T_MART").get_conn()
+    db = MongoConnector("C_MART").get_conn()
     collection = db["funding_interest_rate_profit"]
     # 依據 master_portfolio 和 current_time 做 upsert 操作，將 DataFrame 中每筆資料寫入 MongoDB
     for idx, row in df.iterrows():
