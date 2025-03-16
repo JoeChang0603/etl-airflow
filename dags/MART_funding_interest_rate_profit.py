@@ -15,12 +15,13 @@ default_args = {
 
 def merge_back_mongo(df):
     db = MongoConnector("T_MART").get_conn()
-    collection = db["master_portfolio_summary"]
+    collection = db["funding_interest_rate_profit"]
     # 依據 master_portfolio 和 current_time 做 upsert 操作，將 DataFrame 中每筆資料寫入 MongoDB
     for idx, row in df.iterrows():
         # 建立過濾條件：以 master_portfolio 與 current_time 為匹配鍵
         filter_query = {
-            "master_portfolio": row["master_portfolio"],
+            "exchange": row["exchange"],
+            "symbol": row["symbol"],
             "current_time": row["current_time"]
         }
         # 更新內容：將整筆資料寫入，使用 $set
