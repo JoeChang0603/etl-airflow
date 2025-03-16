@@ -128,7 +128,7 @@ with DAG(
         external_task_id='account_summary',
         timeout=180,
         poke_interval=30,
-        mode='reschedule'
+        mode='poke'
     )
 
     process_task = PythonOperator(

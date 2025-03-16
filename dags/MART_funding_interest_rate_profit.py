@@ -93,7 +93,7 @@ with DAG(
         external_task_id='exchange_funding_rate',
         timeout=180,
         poke_interval=30,
-        mode='reschedule'
+        mode='poke'
     )
 
     wait_parent2 = ExternalTaskSensor(
@@ -102,7 +102,7 @@ with DAG(
         external_task_id='funding_interest_rate',
         timeout=180,
         poke_interval=30,
-        mode='reschedule'
+        mode='poke'
     )
 
     process_task = PythonOperator(
@@ -111,4 +111,4 @@ with DAG(
         provide_context=True
     )
 
-    wait_parent1 >> wait_parent2 >> process_task
+    [wait_parent1,wait_parent2] >> process_task
