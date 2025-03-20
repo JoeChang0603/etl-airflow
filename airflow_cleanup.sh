@@ -7,6 +7,7 @@ find "$LOG_DIR" -mindepth 2 -mtime +7 -exec rm -rf {} \;
 echo "Cleanup done."
 
 # Delete backend db data
+cd ~/root/data-warehouse
 TARGET_DATE="$(date -d "7 days ago" +"%Y-%m-%d %H:%M:%S")"
 docker compose exec -it airflow-webserver \ 
     airflow db clean --tables dag_run,task_instance,xcom,log \
