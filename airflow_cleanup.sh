@@ -3,12 +3,12 @@
 # Delete airflow logs files
 LOG_DIR="/root/data-warehouse/logs"
 echo "LOG_DIR is: $LOG_DIR"
-find "$LOG_DIR" -type f -mtime +14 -exec rm -f {} \;
+find "$LOG_DIR" -mindepth 2 -mtime +7 -exec rm -rf {} \;
 echo "Cleanup done."
 
 # Delete backend db data
-TARGET_DATE="$(date -u -v-14d +"%Y-%m-%d %H:%M:%S")"
-docker compose exec -it airflow-webserver \
+TARGET_DATE="$(date -d "7 days ago" +"%Y-%m-%d %H:%M:%S")"
+docker compose exec -it airflow-webserver \ 
     airflow db clean --tables dag_run,task_instance,xcom,log \
                        --clean-before-timestamp "$TARGET_DATE" \
                        --yes
