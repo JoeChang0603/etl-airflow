@@ -1,5 +1,5 @@
-from snapshot.okx import OkxSnapshot
-from snapshot.bybit import BybitSnapshot
+from plugins.snapshot.okx import OkxSnapshot
+from plugins.snapshot.bybit import BybitSnapshot
 
 
 class SnapshotFactory:
