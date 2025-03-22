@@ -1,6 +1,6 @@
 import ccxt
 from decimal import Decimal
-from plugins.exchange.base import ExchangeBase
+from exchange.exchange_base import ExchangeBase
 from datetime import datetime, timedelta
 
 

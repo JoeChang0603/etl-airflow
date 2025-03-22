@@ -1,5 +1,5 @@
 from pymongo import MongoClient
-from plugins.config.env_config import Env
+from config.env_config import Env
 
 
 class MongoConnector:

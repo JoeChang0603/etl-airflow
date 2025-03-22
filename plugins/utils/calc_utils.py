@@ -1,5 +1,5 @@
 from typing import Dict, Optional
-from plugins.base.mongo import MongoConnector
+from base.mongo import MongoConnector
 
 
 class MetricsCalculator:

@@ -1,5 +1,5 @@
-from plugins.config.env_config import Env
-from plugins.base.mongo import MongoConnector
+from config.env_config import Env
+from base.mongo import MongoConnector
 from datetime import datetime
 import pytz
 

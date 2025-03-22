@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from plugins.base.mongo import MongoConnector
+from base.mongo import MongoConnector
 
 
 class ExchangeBase(ABC):

@@ -1,8 +1,8 @@
-from plugins.exchange.okx import OkxExchange
-from plugins.model.position import PositionInfo
-from plugins.model.account_summary import AccountSummary
-from plugins.snapshot.base import SnapshotBase
-from plugins.utils.model_parser import model_parser
+from exchange.okx import OkxExchange
+from model.position import PositionInfo
+from model.account_summary import AccountSummary
+from snapshot.snapshot_base import SnapshotBase
+from utils.model_parser import model_parser
 from datetime import datetime
 import pytz
 
