@@ -5,8 +5,8 @@ sys.path.append(ROOT)
 from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python_operator import PythonOperator
-from plugins.base.mongo import MongoConnector
-from plugins.snapshot.factory import SnapshotFactory
+from base.mongo import MongoConnector
+from snapshot.factory import SnapshotFactory
 
 default_args = {
     'owner': 'airflow',

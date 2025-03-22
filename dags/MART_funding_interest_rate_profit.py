@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python_operator import PythonOperator
 from airflow.sensors.external_task import ExternalTaskSensor
-from plugins.base.mongo import MongoConnector
+from base.mongo import MongoConnector
 import pandas as pd
 
 default_args = {
