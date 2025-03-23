@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-
 # Delete airflow logs files
-LOG_DIR="/root/data-warehouse/logs"
+LOG_DIR="/home/prod/kairos/data-warehouse/logs"
 echo "LOG_DIR is: $LOG_DIR"
 find "$LOG_DIR" -mindepth 2 -mtime +7 -exec rm -rf {} \;
 echo "Cleanup done."
