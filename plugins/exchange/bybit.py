@@ -11,7 +11,11 @@ class BybitExchange(ExchangeBase):
             {
                 "apiKey": portfolio["api_key"],
                 "secret": portfolio["api_secret"],
+                'options': {
+                    'adjustForTimeDifference': True,
+                },
             }
+            
         )
 
     def get_balance(self):
