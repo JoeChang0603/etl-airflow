@@ -46,7 +46,7 @@ def get_active_account_summary():
     return account_summary_df
 
 def get_latest_portfolio_performance():
-    ddb = MongoConnector("T_MART").get_conn()
+    db = MongoConnector("T_MART").get_conn()
     collection = db["portfolio_performance"]
     latest_time = collection.find_one(sort=[("current_time", -1)])["current_time"]
     query = {"current_time": latest_time}
