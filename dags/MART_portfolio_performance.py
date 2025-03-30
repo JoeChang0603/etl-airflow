@@ -18,7 +18,7 @@ account_summary_collection = db["account_summary"]
 latest_time = account_summary_collection.find_one(sort=[("current_time", -1)])["current_time"]
 
 def merge_back_mongo(df):
-    db = MongoConnector("T_MART").get_conn()
+    db = MongoConnector("C_MART").get_conn()
     collection = db["portfolio_performance"]
     # 依據 master_portfolio 和 current_time 做 upsert 操作，將 DataFrame 中每筆資料寫入 MongoDB
     for idx, row in df.iterrows():
@@ -46,7 +46,7 @@ def get_active_account_summary():
     return account_summary_df
 
 def get_latest_portfolio_performance():
-    db = MongoConnector("T_MART").get_conn()
+    db = MongoConnector("C_MART").get_conn()
     collection = db["portfolio_performance"]
     latest_time = collection.find_one(sort=[("current_time", -1)])["current_time"]
     query = {"current_time": latest_time}
