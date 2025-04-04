@@ -29,28 +29,28 @@ def set_transfer_adjustment(portfolio):
     latest_two_times = sorted(account_summary_collection.distinct("current_time"), reverse=True)[:2]
     query = {"portfolio":portfolio,"current_time": {"$in": latest_two_times}}
     docs = pd.DataFrame(list(account_summary_collection.find(query)))
-
-    if len(docs) == 1:
-        if docs['current_time'][0] == latest_two_times[0]:
+    
+    if len(docs) == 1 and docs['total_usd_value'][0] != 0:
+        if docs['current_time'][0] == min(latest_two_times):
             data = {
                 "portfolio": docs['portfolio'][0],
                 "exchange": docs['exchange'][0],
                 "total_usd_value": 0,
                 "balances": docs['balances'][0],
                 "transfer_adjustment": float(docs['total_usd_value'][0]),
-                "current_time": latest_two_times[1],
-                "tw_time": (latest_two_times[1] + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
+                "current_time": max(latest_two_times),
+                "tw_time": (max(latest_two_times) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
             }
             account_summary_collection.insert_one(data)
-            print("Porfolio active transfer_adjustment changed!!!")
+            print("Porfolio active transfer_adjustment has been changed!!!")
             print(data)
-        elif docs['current_time'][0] == latest_two_times[1]:
+        elif docs['current_time'][0] == max(latest_two_times):
             docs['transfer_adjustment'] = -docs['total_usd_value'][0]
             for idx, row in docs.iterrows():
                 filter_query = {"_id": row["_id"]}
                 update_value = {"$set": {"transfer_adjustment": row["transfer_adjustment"]}}
                 account_summary_collection.update_one(filter_query, update_value)
-            print("Porfolio inactive transfer_adjustment changed!!!")
+            print("Porfolio inactive transfer_adjustment had been changed!!!")
             print(docs)
 
 def bybit_snapshot_account_summary(portfolio):
