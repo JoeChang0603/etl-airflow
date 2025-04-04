@@ -9,3 +9,18 @@ class MongoConnector(object):
 
     def get_conn(self):
         return self.db
+    
+    def get_collection(self, collection):
+        return self.db[collection]
+
+    def insert_data(self, data, collection, index):
+        """
+        Insert data to MongoDB
+        index: list of tuples, e.g. [('datetime', 1), ('exchange', 1)]
+        """
+        if isinstance(data, list):
+            self.db[collection].insert_many(data)
+        elif isinstance(data, dict):
+            self.db[collection].insert_one(data)
+        self.db[collection].create_index(index)
+        print(data)
