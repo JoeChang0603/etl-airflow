@@ -1,0 +1,137 @@
+import sys
+sys.path.insert(0, '/Users/joechang/Project/kairos/dev/data-warehouse/plugins')
+from datetime import datetime, timedelta
+from airflow import DAG
+from airflow.operators.python_operator import PythonOperator
+from airflow.sensors.external_task import ExternalTaskSensor
+from base.mongo import MongoConnector
+import pandas as pd
+
+default_args = {
+    'owner': 'airflow',
+    'start_date': datetime(2025, 3, 29),
+    'depends_on_past': False,
+    'retries': 1,
+    'retry_delay': timedelta(seconds=1)
+}
+
+C_DATA = MongoConnector("C_DATA")
+account_summary = C_DATA.get_collection("account_summary")
+
+T_MART = MongoConnector("T_MART")
+portfolio_performance = T_MART.get_collection("portfolio_performance")
+
+def get_active_account_summary(target_time=None):
+
+    pipeline = [
+    {
+        "$group": {
+            "_id": None,
+            "max_time": {"$max": "$current_time"}
+        }
+    },
+    {
+        "$lookup": {
+            "from": "account_summary",
+            "let": {"max_time": "$max_time"},
+            "pipeline": [
+                {
+                    "$match": {
+                        "$expr": {"$eq": ["$current_time", "$$max_time"]}
+                    }
+                }
+            ],
+            "as": "latest_docs"
+        }
+    },
+    {"$unwind": "$latest_docs"},
+    {"$replaceRoot": {"newRoot": "$latest_docs"}}
+]
+    account_summary_df = pd.DataFrame(list(account_summary.aggregate(pipeline)))
+
+    return account_summary_df
+
+def get_latest_portfolio_performance():
+    latest_time = portfolio_performance.find_one(sort=[("current_time", -1)])["current_time"]
+    query = {"current_time": latest_time}
+
+    return pd.DataFrame(list(portfolio_performance.find(query)))
+
+def process_row(row):
+    latest_perfomance = get_latest_portfolio_performance()
+    portfolio = row['portfolio']
+    total_usd_value = row['total_usd_value']
+    transfer_adjustment = row['transfer_adjustment']
+    net_value = total_usd_value + transfer_adjustment
+    try:
+        latest_stats = latest_perfomance[latest_perfomance['portfolio'] == row['portfolio']]
+        latest_history_high = latest_stats['history_high'].values[0]
+        latest_nav = latest_stats['nav'].values[0]
+        latest_total_usd_value = latest_stats['total_usd_value'].values[0]
+        latest_crr = latest_stats['crr'].values[0]
+        latest_mdd = latest_stats['mdd'].values[0]
+        
+
+    except Exception as e:
+        latest_history_high = 0
+        latest_nav = row['total_usd_value']
+        latest_total_usd_value = net_value
+        latest_crr = 0
+        latest_mdd = 0
+    # Current Return
+    if latest_total_usd_value != 0:
+        current_return = (net_value - latest_total_usd_value) / latest_total_usd_value
+    else:
+        current_return = 0
+    # Cumulative Return(crr)
+    crr = (1 + latest_crr) * (1 + current_return) - 1
+    # Net Asset Value (NAV)
+    nav = latest_nav * (1 + current_return)
+    # history high
+    history_high = max(net_value, latest_history_high)
+    # current drawdown (cd)
+    if history_high != 0:
+        cd = (nav / history_high) - 1
+    else:
+        cd = 0
+    # maximum drawdown (mdd)
+    mdd = min(cd, latest_mdd)
+    return {
+        "portfolio" : portfolio,
+        "total_usd_value" : total_usd_value,  
+        "history_high": history_high,
+        "nav": nav,
+        "current_return": current_return,
+        "crr": crr,
+        "cd": cd,
+        "mdd": mdd,
+        "current_time": row['current_time'],
+        "tw_time": row['tw_time']
+    }
+
+def process_mongo_data(**kwargs):
+    latest_account_summary = get_active_account_summary()
+    processed = latest_account_summary.apply(process_row, axis=1)
+    result = pd.DataFrame(list(processed))
+    T_MART.merge_data(result, "portfolio_performance", ['portfolio', 'current_time'])
+    return result
+
+process_mongo_data()
+
+
+with DAG(
+    dag_id='MART_portfolio_performance',
+    default_args=default_args,
+    description='cauculate the NAV(Net Asset Value),Current Return,CRR(Cumulative Return),CD(Current DrowDown),MDD(Maximum DrowDown)',
+    schedule_interval="2,7,12,17,22,27,32,37,42,47,52,57 * * * *",
+    catchup=False
+) as dag:
+    
+
+    process_task = PythonOperator(
+        task_id='process_mongo_data',
+        python_callable=process_mongo_data,
+        provide_context=True
+    )
+
+    process_task
