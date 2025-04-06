@@ -38,7 +38,7 @@ class BybitSnapshot(SnapshotBase):
             exchange=self.portfolio["exchange"],
             total_usd_value=float(account_data["totalEquity"]),
             balances=balances,
-            transfer_adjustment=self.exchange.get_transfer_adjustment(5),
+            transfer_adjustment=float(self.exchange.get_transfer_adjustment(5)),
             current_time=self.floor_to_5min(datetime.now()),
             tw_time=self.floor_to_5min(datetime.now(tz)).strftime("%Y-%m-%d %H:%M:%S"),
         )

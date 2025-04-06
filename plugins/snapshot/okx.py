@@ -38,7 +38,7 @@ class OkxSnapshot(SnapshotBase):
             exchange=self.portfolio["exchange"],
             total_usd_value=float(balance["totalEq"]),
             balances=balances,
-            transfer_adjustment=self.exchange.get_transfer_adjustment(self.SNAPSHOT_INTERVAL),
+            transfer_adjustment=float(self.exchange.get_transfer_adjustment(self.SNAPSHOT_INTERVAL)),
             current_time=self.floor_to_5min(datetime.now()),
             tw_time=self.floor_to_5min(datetime.now(tz)).strftime("%Y-%m-%d %H:%M:%S"),
         )
