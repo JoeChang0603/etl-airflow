@@ -105,7 +105,7 @@ def okx_snapshot_account_summary(portfolio):
             exchange=portfolio["exchange"],
             total_usd_value=float(balance["totalEq"]),
             balances=balances,
-            transfer_adjustment=exchange.get_transfer_adjustment(SNAPSHOT_INTERVAL),
+            transfer_adjustment=float(exchange.get_transfer_adjustment(SNAPSHOT_INTERVAL)),
             current_time=datetime.now().replace(second=0, microsecond=0),
             tw_time=datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S"),
         )
