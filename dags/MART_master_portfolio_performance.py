@@ -17,8 +17,8 @@ C_DATA = MongoConnector("C_DATA")
 account_summary = C_DATA.get_collection("account_summary")
 portfolio = C_DATA.get_collection("portfolio")
 
-T_MART = MongoConnector("T_MART")
-master_portfolio_performance = T_MART.get_collection("master_portfolio_performance")
+C_MART = MongoConnector("C_MART")
+master_portfolio_performance = C_MART.get_collection("master_portfolio_performance")
 
 
 
@@ -110,7 +110,7 @@ def process_mongo_data(**kwargs):
     latest_account_summary = get_active_account_summary()
     processed = latest_account_summary.apply(process_row, axis=1)
     result = pd.DataFrame(list(processed))
-    T_MART.merge_data(result, "master_portfolio_performance", ['master_portfolio', 'current_time'])
+    C_MART.merge_data(result, "master_portfolio_performance", ['master_portfolio', 'current_time'])
     return result
 
 

@@ -18,8 +18,8 @@ default_args = {
 C_DATA = MongoConnector("C_DATA")
 account_summary = C_DATA.get_collection("account_summary")
 
-T_MART = MongoConnector("T_MART")
-portfolio_performance = T_MART.get_collection("portfolio_performance")
+C_MART = MongoConnector("C_MART")
+portfolio_performance = C_MART.get_collection("portfolio_performance")
 
 def get_active_account_summary(target_time=None):
 
@@ -113,7 +113,7 @@ def process_mongo_data(**kwargs):
     latest_account_summary = get_active_account_summary()
     processed = latest_account_summary.apply(process_row, axis=1)
     result = pd.DataFrame(list(processed))
-    T_MART.merge_data(result, "portfolio_performance", ['portfolio', 'current_time'])
+    C_MART.merge_data(result, "portfolio_performance", ['portfolio', 'current_time'])
     return result
 
 process_mongo_data()
