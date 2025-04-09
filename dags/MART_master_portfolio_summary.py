@@ -13,29 +13,12 @@ default_args = {
     'retry_delay': timedelta(seconds=1)
 }
 
-def floor_to_5min(dt):
-    if isinstance(dt, str):
-        dt = datetime.strptime(dt, "%Y-%m-%d %H:%M:%S")
-    floored_minute = (dt.minute // 5) * 5
-    return dt.replace(minute=floored_minute, second=0, microsecond=0)
+C_DATA = MongoConnector("C_DATA")
+account_summary = C_DATA.get_collection("account_summary_1_minute")
+portfolio = C_DATA.get_collection("portfolio")
 
-def merge_back_mongo(df):
-    db = MongoConnector("C_MART").get_conn()
-    collection = db["master_portfolio_summary"]
-    # 依據 master_portfolio 和 current_time 做 upsert 操作，將 DataFrame 中每筆資料寫入 MongoDB
-    for idx, row in df.iterrows():
-        # 建立過濾條件：以 master_portfolio 與 current_time 為匹配鍵
-        filter_query = {
-            "master_portfolio": row["master_portfolio"],
-            "current_time": row["current_time"]
-        }
-        # 更新內容：將整筆資料寫入，使用 $set
-        update_data = {"$set": row.to_dict()}
-        
-        # 使用 upsert=True：如果匹配不到則插入
-        result = collection.update_one(filter_query, update_data, upsert=True)
-        # 你可以印出結果檢查每次操作是否成功
-        print(f"Row {idx}: matched_count={result.matched_count}, modified_count={result.modified_count}")
+C_MART = MongoConnector("C_MART")
+master_portfolio_summary = C_MART.get_collection("master_portfolio_summary")
 
 def balances_calculated(df):
     def explode_balances(row):
@@ -77,27 +60,15 @@ def balances_calculated(df):
 
 def process_mongo_data(**kwargs):
     
-    db = MongoConnector("C_DATA").get_conn()
 
-    # 讀取來源集合的資料
-    portfolio_collection = db["portfolio"]
     query ={"status": "active"}
-    portfolio = list(portfolio_collection.find(query))
-    portfolio_df = pd.DataFrame(portfolio)
+    portfolio_df = pd.DataFrame(list(portfolio.find(query)))
 
     # 讀取來源集合的資料
-    account_collection = db["account_summary"]
     query = {
-        "current_time": {
-            "$gte": datetime.utcnow() - timedelta(minutes=3)
-        }
+        "current_time": -1
     }
-    account_summary = list(account_collection.find(query))
-    account_df = pd.DataFrame(account_summary)
-
-    #floor current_time & tw_time to 5 minutes
-    account_df['current_time'] = account_df['current_time'].apply(floor_to_5min)
-    account_df['tw_time'] = account_df['tw_time'].apply(floor_to_5min)
+    account_df = pd.DataFrame(list(account_summary.find(query)))
 
     df = pd.merge(portfolio_df,account_df, on="portfolio", how="inner").loc[:, ["portfolio","master_portfolio","current_time","tw_time","total_usd_value","transfer_adjustment","balances"]]
     df['total_usd_value'] = pd.to_numeric(df['total_usd_value'], errors='coerce')
@@ -110,8 +81,7 @@ def process_mongo_data(**kwargs):
     })
     result = pd.merge(normal_calculated,pd.DataFrame(balances),on=['master_portfolio','current_time','tw_time'],how='inner')
     result.reset_index(inplace=True)
-    print(result)
-    merge_back_mongo(result)
+    C_MART.merge_data(result, "master_portfolio_summary", ['master_portfolio', 'current_time'])
 
 
 with DAG(
@@ -122,20 +92,10 @@ with DAG(
     catchup=False
 ) as dag:
     
-    # wait_parent1 = ExternalTaskSensor(
-    #     task_id='wait_parent1_task',
-    #     external_dag_id='DATA_account_summary',
-    #     external_task_id='account_summary',
-    #     timeout=180,
-    #     poke_interval=30,
-    #     mode='reschedule'
-    # )
-
     process_task = PythonOperator(
         task_id='process_mongo_data',
         python_callable=process_mongo_data,
         provide_context=True
     )
 
-    #wait_parent1 >> process_task
     process_task

@@ -14,7 +14,7 @@ default_args = {
 }
 
 C_DATA = MongoConnector("C_DATA")
-account_summary = C_DATA.get_collection("account_summary")
+account_summary = C_DATA.get_collection("account_summary_1_minute")
 portfolio = C_DATA.get_collection("portfolio")
 
 C_MART = MongoConnector("C_MART")
