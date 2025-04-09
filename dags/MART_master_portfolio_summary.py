@@ -18,8 +18,6 @@ account_summary = C_DATA.get_collection("account_summary_1_minute")
 portfolio = C_DATA.get_collection("portfolio")
 
 C_MART = MongoConnector("C_MART")
-master_portfolio_summary = C_MART.get_collection("master_portfolio_summary")
-
 def balances_calculated(df):
     def explode_balances(row):
         # row['balances'] 是一個 dict，key 為幣種，value 為該幣種的數值字典
@@ -65,10 +63,19 @@ def process_mongo_data(**kwargs):
     portfolio_df = pd.DataFrame(list(portfolio.find(query)))
 
     # 讀取來源集合的資料
-    query = {
-        "current_time": -1
-    }
-    account_df = pd.DataFrame(list(account_summary.find(query)))
+    pipeline = [
+        { "$sort": { "current_time": -1 } },
+        {
+            "$group": {
+                "_id": {"portfolio" : "$portfolio"},           # Grouping by portfolio. Change this field if grouping by another key.
+                "latest_doc": { "$first": "$$ROOT" }
+            }
+        },
+        {
+            "$replaceRoot": {"newRoot": "$latest_doc"}
+        },
+    ]
+    account_df = pd.DataFrame(list(account_summary.aggregate(pipeline)))
 
     df = pd.merge(portfolio_df,account_df, on="portfolio", how="inner").loc[:, ["portfolio","master_portfolio","current_time","tw_time","total_usd_value","transfer_adjustment","balances"]]
     df['total_usd_value'] = pd.to_numeric(df['total_usd_value'], errors='coerce')
