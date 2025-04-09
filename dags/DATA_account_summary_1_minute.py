@@ -65,7 +65,7 @@ def bybit_snapshot_account_summary(portfolio):
                 available=float(asset["equity"]),
                 notional=float(asset["usdValue"]),
                 liability=float(asset["cumRealisedPnl"]),
-                interest=float(asset["accruedInterest"]),
+                interest=float(asset["accruedInterest"]) if asset["accruedInterest"] != '' else 0.0,
             ))
             balances[asset["coin"]] = tmp
 
