@@ -139,6 +139,7 @@ services:
   airflow-init:
     <<: *airflow-common
     command: version
+    network_mode: host
     environment:
       <<: *airflow-common-env
       _AIRFLOW_DB_MIGRATE: 'true'
