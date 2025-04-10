@@ -14,11 +14,12 @@ x-airflow-common:
     AIRFLOW__CORE__FERNET_KEY: ''
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
     AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth'
-    AIRFLOW__STATSD_ON: 'true'
-    AIRFLOW__STATSD_host: statsd-exporter
-    AIRFLOW__STATSD_port: 9125
-    AIRFLOW__STATSD_prefix: airflow
+    AIRFLOW__STATSD__ON: 'true'
+    AIRFLOW__STATSD__host: statsd-exporter
+    AIRFLOW__STATSD__port: 9125
+    AIRFLOW__STATSD__prefix: airflow
     AIRFLOW__SCHEDULER__SCHEDULER_HEARTBEAT_SEC: 3
+    AIRFLOW__WEBSERVER__BASE_URL: 'http://100.71.109.50:8080'
 
     # _PIP_ADDITIONAL_REQUIREMENTS: ${_PIP_ADDITIONAL_REQUIREMENTS:-}
   volumes:
@@ -67,7 +68,8 @@ services:
 
   airflow-webserver:
     <<: *airflow-common
-    command: webserver
+    command: >
+      bash -c "rm -f /opt/airflow/airflow-webserver.pid && airflow webserver"
     ports:
       - 8080:8080
     healthcheck:
