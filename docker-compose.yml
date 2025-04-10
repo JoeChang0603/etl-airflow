@@ -1,7 +1,8 @@
 x-airflow-common:
   &airflow-common
   build : .
-  network_mode: host 
+  dns:
+  - 8.8.8.8
   environment:
     &airflow-common-env
     AIRFLOW__CORE__EXECUTOR: CeleryExecutor
