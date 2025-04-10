@@ -31,6 +31,8 @@ x-airflow-common:
   env_file:
       - .env
 
+  network_mode: host
+
   user: "${AIRFLOW_UID:-50000}:${AIRFLOW_GID:-0}"
   depends_on:
     redis:
