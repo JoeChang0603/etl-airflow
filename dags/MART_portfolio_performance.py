@@ -116,8 +116,6 @@ def process_mongo_data(**kwargs):
     C_MART.merge_data(result, "portfolio_performance", ['portfolio', 'current_time'])
     return result
 
-process_mongo_data()
-
 
 with DAG(
     dag_id='MART_portfolio_performance',
