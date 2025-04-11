@@ -13,6 +13,11 @@ default_args = {
     'retry_delay': timedelta(seconds=1)
 }
 
+
+import sys
+sys.path.insert(0, '/root/data-warehouse/plugins')
+from base.mongo import MongoConnector
+
 C_DATA = MongoConnector("C_DATA")
 account_summary = C_DATA.get_collection("account_summary_1_minute")
 portfolio = C_DATA.get_collection("portfolio")
