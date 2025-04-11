@@ -8,6 +8,7 @@ from exchange.okx import OkxExchange
 from model.account_summary import AccountSummary, AssetBalance
 from utils.model_parser import model_parser
 from pymongo import MongoClient
+import traceback
 import pytz
 import pandas as pd
 
@@ -121,12 +122,17 @@ def portfolio_snapshot(**kwargs):
     active_portfolios = mongo.get_collection("portfolio").find({"status": "active"})
 
     for portfolio in active_portfolios:
-        if portfolio["exchange"] == "okx":
-            okx_snapshot_account_summary(portfolio)
-        elif portfolio["exchange"] == "bybit":
-            bybit_snapshot_account_summary(portfolio)
-        
-        set_transfer_adjustment(portfolio)
+        try:
+            if portfolio["exchange"] == "okx":
+                okx_snapshot_account_summary(portfolio)
+            elif portfolio["exchange"] == "bybit":
+                bybit_snapshot_account_summary(portfolio)
+            
+            set_transfer_adjustment(portfolio)
+        except Exception as e:
+            traceback.print_exc()
+            print(f"Error processing portfolio: {portfolio['portfolio']}")
+            continue
 
 
 with DAG(

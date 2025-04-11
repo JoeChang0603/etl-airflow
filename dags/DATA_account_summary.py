@@ -7,6 +7,7 @@ from airflow import DAG
 from airflow.operators.python_operator import PythonOperator
 from base.mongo import MongoConnector
 from snapshot.factory import SnapshotFactory
+import traceback
 
 default_args = {
     'owner': 'airflow',
@@ -22,8 +23,13 @@ def portfolio_snapshot(**kwargs):
     active_portfolios = mongo["portfolio"].find({"status": "active"})
 
     for portfolio in active_portfolios:
-        snapshot = SnapshotFactory(portfolio).get_handler()
-        snapshot.snapshot_account_summary()
+        try:
+            snapshot = SnapshotFactory(portfolio).get_handler()
+            snapshot.snapshot_account_summary()
+        except:
+            traceback.print_exc()
+            print(f"Error processing portfolio: {portfolio['portfolio']}")
+            continue
 
 
 with DAG(
