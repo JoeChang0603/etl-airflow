@@ -74,7 +74,7 @@ def process_row(row):
 
     except Exception as e:
         latest_history_high = 0
-        latest_nav = row['total_usd_value']
+        latest_nav = 100
         latest_total_usd_value = net_value
         latest_crr = 0
         latest_mdd = 0
