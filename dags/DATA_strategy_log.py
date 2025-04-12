@@ -7,13 +7,15 @@ from airflow import DAG
 from airflow.operators.python_operator import PythonOperator
 from base.mongo import MongoConnector
 from snapshot.factory import SnapshotFactory
+from alert.airflow_alert import AirflowAlert
 
 default_args = {
     'owner': 'airflow',
     'start_date': datetime(2025, 3, 4),
     'depends_on_past': False,
     'retries': 1,
-    'retry_delay': timedelta(seconds=1)
+    'retry_delay': timedelta(seconds=1),
+    'on_failure_callback': AirflowAlert('slack').on_failure_callback
 }
 
 
