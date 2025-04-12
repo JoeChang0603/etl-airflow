@@ -23,6 +23,8 @@ default_args = {
 mongo = MongoConnector("C_DATA")
 account_summary_collection = mongo.get_collection("account_summary")
 tz = pytz.timezone("Asia/Taipei")
+current_time=datetime.now().replace(second=0, microsecond=0)
+tw_time=datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
 SNAPSHOT_INTERVAL = 1
 
 def set_transfer_adjustment(portfolio):
@@ -76,8 +78,8 @@ def bybit_snapshot_account_summary(portfolio):
             total_usd_value=float(account_data["totalEquity"]),
             balances=balances,
             transfer_adjustment=exchange.get_transfer_adjustment(SNAPSHOT_INTERVAL),
-            current_time=datetime.now().replace(second=0, microsecond=0),
-            tw_time=datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S"),
+            current_time=current_time,
+            tw_time=tw_time,
         )
 
         mongo.insert_data(
@@ -107,8 +109,8 @@ def okx_snapshot_account_summary(portfolio):
             total_usd_value=float(balance["totalEq"]),
             balances=balances,
             transfer_adjustment=float(exchange.get_transfer_adjustment(SNAPSHOT_INTERVAL)),
-            current_time=datetime.now().replace(second=0, microsecond=0),
-            tw_time=datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S"),
+            current_time=current_time,
+            tw_time=tw_time,
         )
         
         mongo.insert_data(
