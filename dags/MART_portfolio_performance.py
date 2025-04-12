@@ -5,6 +5,7 @@ from airflow import DAG
 from airflow.operators.python_operator import PythonOperator
 from airflow.sensors.external_task import ExternalTaskSensor
 from base.mongo import MongoConnector
+from alert.airflow_alert import AirflowAlert
 import pandas as pd
 
 default_args = {
@@ -12,7 +13,8 @@ default_args = {
     'start_date': datetime(2025, 3, 29),
     'depends_on_past': False,
     'retries': 1,
-    'retry_delay': timedelta(seconds=1)
+    'retry_delay': timedelta(seconds=1),
+    'on_failure_callback': AirflowAlert('slack').on_failure_callback
 }
 
 C_DATA = MongoConnector("C_DATA")

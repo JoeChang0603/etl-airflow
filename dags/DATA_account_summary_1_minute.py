@@ -7,7 +7,7 @@ from exchange.bybit import BybitExchange
 from exchange.okx import OkxExchange
 from model.account_summary import AccountSummary, AssetBalance
 from utils.model_parser import model_parser
-from pymongo import MongoClient
+from alert.airflow_alert import AirflowAlert
 import traceback
 import pytz
 import pandas as pd
@@ -18,8 +18,10 @@ default_args = {
     'start_date': datetime(2025, 3, 4),
     'depends_on_past': False,
     'retries': 1,
-    'retry_delay': timedelta(seconds=1)
+    'retry_delay': timedelta(seconds=1),
+    'on_failure_callback': AirflowAlert('slack').on_failure_callback
 }
+
 mongo = MongoConnector("C_DATA")
 account_summary_collection = mongo.get_collection("account_summary")
 tz = pytz.timezone("Asia/Taipei")
