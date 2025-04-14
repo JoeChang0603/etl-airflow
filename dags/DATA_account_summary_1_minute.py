@@ -18,7 +18,6 @@ default_args = {
     'start_date': datetime(2025, 3, 4),
     'depends_on_past': False,
     'retry_delay': timedelta(seconds=1),
-    'dagrun_timeout': timedelta(minutes=1),
     'on_failure_callback': AirflowAlert('slack').on_failure_callback
 }
 
@@ -150,6 +149,7 @@ with DAG(
     process_task = PythonOperator(
         task_id='account_summary',
         python_callable=portfolio_snapshot,
+        execution_timeout=timedelta(minutes=1),
         provide_context=True
     )
 
