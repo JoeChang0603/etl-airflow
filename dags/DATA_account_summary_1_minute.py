@@ -17,8 +17,8 @@ default_args = {
     'owner': 'airflow',
     'start_date': datetime(2025, 3, 4),
     'depends_on_past': False,
-    'retries': 1,
     'retry_delay': timedelta(seconds=1),
+    'dagrun_timeout': timedelta(minutes=1),
     'on_failure_callback': AirflowAlert('slack').on_failure_callback
 }
 
