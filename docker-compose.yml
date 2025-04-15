@@ -1,3 +1,5 @@
+version: '2.4'
+
 x-airflow-common:
   &airflow-common
   build : .
@@ -54,6 +56,8 @@ services:
       interval: 5s
       retries: 5
     restart: always
+    mem_limit: 1g
+    mem_reservation: 512m
 
   redis:
     image: redis:6
@@ -64,7 +68,13 @@ services:
       interval: 5s
       timeout: 30s
       retries: 50
+    command: >
+      redis-server
+      --maxmemory 400mb
+      --maxmemory-policy allkeys-lru
     restart: always
+    mem_limit: 512m
+    mem_reservation: 256m
 
   airflow-webserver:
     <<: *airflow-common
@@ -113,17 +123,17 @@ services:
       retries: 5
     restart: always
   
-  # airflow-worker-3:
-  #   <<: *airflow-common
-  #   command: celery worker
-  #   healthcheck:
-  #     test:
-  #       - "CMD-SHELL"
-  #       - 'celery --app airflow.executors.celery_executor.app inspect ping -d "celery@$${HOSTNAME}"'
-  #     interval: 10s
-  #     timeout: 10s
-  #     retries: 5
-  #   restart: always
+  airflow-worker-3:
+    <<: *airflow-common
+    command: celery worker
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - 'celery --app airflow.executors.celery_executor.app inspect ping -d "celery@$${HOSTNAME}"'
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    restart: always
 
   
   # airflow-worker-4:
@@ -150,16 +160,16 @@ services:
       _AIRFLOW_WWW_USER_USERNAME: ${AIRFLOW_USER}
       _AIRFLOW_WWW_USER_PASSWORD: ${AIRFLOW_PASSWORD}
 
-  flower:
-    <<: *airflow-common
-    command: celery flower
-    ports:
-      - 5555:5555
-    healthcheck:
-      test: ["CMD", "curl", "--fail", "http://localhost:5555/"]
-      interval: 10s
-      timeout: 10s
-      retries: 5
-    restart: always
+  # flower:
+  #   <<: *airflow-common
+  #   command: celery flower
+  #   ports:
+  #     - 5555:5555
+  #   healthcheck:
+  #     test: ["CMD", "curl", "--fail", "http://localhost:5555/"]
+  #     interval: 10s
+  #     timeout: 10s
+  #     retries: 5
+  #   restart: always
 volumes:
   postgres-data:
