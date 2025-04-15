@@ -7,7 +7,7 @@ from alert.airflow_alert import AirflowAlert
 import pandas as pd
 import time
 
-time.sleep(30) # Wait for account_summary_1_minute to be done
+
 
 default_args = {
     'owner': 'airflow',
@@ -113,6 +113,7 @@ def process_row(row):
     }
 
 def process_mongo_data(**kwargs):
+    time.sleep(30) # Wait for account_summary_1_minute to be done
     latest_account_summary = get_active_account_summary()
     processed = latest_account_summary.apply(process_row, axis=1)
     result = pd.DataFrame(list(processed))

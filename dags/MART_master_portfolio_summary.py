@@ -7,7 +7,7 @@ from alert.airflow_alert import AirflowAlert
 import pandas as pd
 import time
 
-time.sleep(30) # Wait for account_summary_1_minute to be done
+
 
 default_args = {
     'owner': 'airflow',
@@ -63,6 +63,7 @@ def balances_calculated(df):
 
 def process_mongo_data(**kwargs):
     
+    time.sleep(30) # Wait for account_summary_1_minute to be done
 
     query ={"status": "active"}
     portfolio_df = pd.DataFrame(list(portfolio.find(query)))

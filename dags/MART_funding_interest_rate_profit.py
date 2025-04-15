@@ -7,7 +7,7 @@ from alert.airflow_alert import AirflowAlert
 import pandas as pd
 import time
 
-time.sleep(30) # Wait for exchange_funding_rate & exchange_interest_rate to be done
+
 
 default_args = {
     'owner': 'airflow',
@@ -40,6 +40,7 @@ def merge_back_mongo(df):
 
 def process_mongo_data(**kwargs):
     
+    time.sleep(30) # Wait for exchange_funding_rate & exchange_interest_rate to be done
     db = MongoConnector("C_DATA").get_conn()
 
     funding_rate_collection = db["exchange_funding_rate"]
