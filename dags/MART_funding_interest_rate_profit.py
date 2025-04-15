@@ -5,6 +5,9 @@ from airflow.sensors.external_task import ExternalTaskSensor
 from base.mongo import MongoConnector
 from alert.airflow_alert import AirflowAlert
 import pandas as pd
+import time
+
+time.sleep(30) # Wait for exchange_funding_rate & exchange_interest_rate to be done
 
 default_args = {
     'owner': 'airflow',
