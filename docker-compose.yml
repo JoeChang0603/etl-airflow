@@ -102,7 +102,7 @@ services:
   airflow-worker:
     <<: *airflow-common
     command: >
-      celery worker
+      airflow celery worker
       --concurrency=2
       --max-tasks-per-child=50
       --max-memory-per-child=200000
@@ -118,7 +118,7 @@ services:
   airflow-worker-2:
     <<: *airflow-common
     command: >
-      celery worker
+      airflow celery worker
       --concurrency=2
       --max-tasks-per-child=50
       --max-memory-per-child=200000
@@ -134,7 +134,7 @@ services:
   airflow-worker-3:
     <<: *airflow-common
     command: >
-      celery worker
+      airflow celery worker
       --concurrency=2
       --max-tasks-per-child=50
       --max-memory-per-child=200000
