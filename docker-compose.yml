@@ -105,7 +105,7 @@ services:
       airflow celery worker
       --concurrency=2
       --max-tasks-per-child=50
-      --max-memory-per-child=200000
+      --max-memory-per-child=1000000
       --autoscale=4,1
     healthcheck:
       test:
@@ -122,7 +122,7 @@ services:
       airflow celery worker
       --concurrency=2
       --max-tasks-per-child=50
-      --max-memory-per-child=200000
+      --max-memory-per-child=1000000
       --autoscale=4,1
     healthcheck:
       test:
@@ -139,7 +139,7 @@ services:
       airflow celery worker
       --concurrency=2
       --max-tasks-per-child=50
-      --max-memory-per-child=200000
+      --max-memory-per-child=1000000
       --autoscale=4,1
     healthcheck:
       test:
