@@ -89,7 +89,7 @@ def process_row(row):
     # Net Asset Value (NAV)
     nav = latest_nav * (1 + current_return)
     # history high
-    history_high = max(net_value, latest_history_high)
+    history_high = max(nav, latest_history_high)
     # current drawdown (cd)
     if history_high != 0:
         cd = (nav / history_high) - 1
