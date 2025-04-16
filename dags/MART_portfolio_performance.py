@@ -1,5 +1,3 @@
-import sys
-sys.path.insert(0, '/Users/joechang/Project/kairos/dev/data-warehouse/plugins')
 from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python_operator import PythonOperator
@@ -29,29 +27,37 @@ portfolio_performance = C_MART.get_collection("portfolio_performance")
 def get_active_account_summary(target_time=None):
 
     pipeline = [
-    {
-        "$group": {
-            "_id": None,
-            "max_time": {"$max": "$current_time"}
-        }
-    },
-    {
-        "$lookup": {
-            "from": "account_summary",
-            "let": {"max_time": "$max_time"},
-            "pipeline": [
-                {
-                    "$match": {
-                        "$expr": {"$eq": ["$current_time", "$$max_time"]}
+        # 先找出目前資料的最大 current_time
+        {
+            "$group": {
+                "_id": None,
+                "max_time": { "$max": "$current_time" }
+            }
+        },
+        # 把最大時間存成變數（注意這邊需要用 $lookup 或 $facet 模擬 join，如果你想用純 pipeline，改用 $facet）
+        {
+            "$project": { "max_time": 1 }
+        },
+        # 用 $lookup 搭配 $mergeObjects 模擬 join 原 collection（或用 $facet 模式更穩定）
+        {
+            "$lookup": {
+                "from": "account_summary_1_minute",  # 注意：這裡必須改成實際 collection 名
+                "pipeline": [
+                    {
+                        "$match": {
+                            "$expr": {
+                                "$eq": ["$current_time", "$$max_time"]
+                            }
+                        }
                     }
-                }
-            ],
-            "as": "latest_docs"
-        }
-    },
-    {"$unwind": "$latest_docs"},
-    {"$replaceRoot": {"newRoot": "$latest_docs"}}
-]
+                ],
+                "let": { "max_time": "$max_time" },
+                "as": "latest_docs"
+            }
+        },
+        { "$unwind": "$latest_docs" },
+        { "$replaceRoot": { "newRoot": "$latest_docs" } }
+    ]
     account_summary_df = pd.DataFrame(list(account_summary.aggregate(pipeline)))
 
     return account_summary_df
