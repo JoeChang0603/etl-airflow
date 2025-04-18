@@ -1,5 +1,4 @@
 import ccxt
-from decimal import Decimal
 from exchange.exchange_base import ExchangeBase
 from datetime import datetime, timedelta
 
@@ -11,16 +10,15 @@ class BybitExchange(ExchangeBase):
             {
                 "apiKey": portfolio["api_key"],
                 "secret": portfolio["api_secret"],
-                'options': {
-                    'adjustForTimeDifference': True,
+                "options": {
+                    "adjustForTimeDifference": True,
                 },
             }
-            
         )
 
     def get_balance(self):
         res = self.exchange.fetch_balance()
-        return res['info']['result']
+        return res["info"]["result"]
 
     def get_positions(self):
         data = self.exchange.fetch_positions()

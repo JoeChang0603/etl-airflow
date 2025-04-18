@@ -10,8 +10,8 @@ class AssetBalance:
     notional: Decimal
     liability: Decimal
     interest: Decimal
-    
-    
+
+
 @dataclass
 class AccountSummary:
     portfolio: str

@@ -13,7 +13,9 @@ class MetricsCalculator:
             filter={"portfolio": self.portfolio["portfolio"]}, sort=[("datetime", -1)]
         )
 
-    def calculate_metrics(self, current_usd_value: float, adjustment: float, btc_price: float) -> Dict:
+    def calculate_metrics(
+        self, current_usd_value: float, adjustment: float, btc_price: float
+    ) -> Dict:
         last_record = self.get_last_record()
 
         if not last_record:
@@ -31,7 +33,9 @@ class MetricsCalculator:
         # Cumulative return
         last_usd_value = last_record.get("usd_value", 0)
         last_cum_return = last_record.get("cum_return", 0)
-        current_return = (current_usd_value + adjustment - last_usd_value) / last_usd_value
+        current_return = (
+            current_usd_value + adjustment - last_usd_value
+        ) / last_usd_value
         cum_return = (1 + last_cum_return) * (1 + current_return) - 1
 
         # Maximum drawdown

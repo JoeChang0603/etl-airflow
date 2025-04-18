@@ -44,7 +44,9 @@ class OkxExchange(ExchangeBase):
         """
         transactions = self.exchange.fetch_transfers()
         adjustment = 0
-        time_before = int((datetime.now() - timedelta(minutes=interval)).timestamp() * 1000)
+        time_before = int(
+            (datetime.now() - timedelta(minutes=interval)).timestamp() * 1000
+        )
         for transaction in transactions:
             if transaction["timestamp"] > time_before:
                 if transaction["toAccount"] == "trading":
