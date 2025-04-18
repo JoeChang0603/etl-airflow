@@ -15,11 +15,12 @@ default_args = {
     'depends_on_past': False,
     'retries': 1,
     'retry_delay': timedelta(seconds=1),
-    'on_failure_callback': AirflowAlert('slack').on_failure_callback
+    #'on_failure_callback': AirflowAlert('slack').on_failure_callback
 }
 
 C_DATA = MongoConnector("C_DATA")
 account_summary = C_DATA.get_collection("account_summary_1_minute")
+portfolio = C_DATA.get_collection("portfolio")
 
 C_MART = MongoConnector("C_MART")
 portfolio_performance = C_MART.get_collection("portfolio_performance")
@@ -59,8 +60,12 @@ def get_active_account_summary(target_time=None):
         { "$replaceRoot": { "newRoot": "$latest_docs" } }
     ]
     account_summary_df = pd.DataFrame(list(account_summary.aggregate(pipeline)))
+    portfolio_df = pd.DataFrame(list(portfolio.find({})))
+    portfolio_df = portfolio_df[['portfolio','strategy']]
 
-    return account_summary_df
+    df = pd.merge(portfolio_df, account_summary_df, on='portfolio', how='inner')
+
+    return df
 
 def get_latest_portfolio_performance():
     latest_time = portfolio_performance.find_one(sort=[("current_time", -1)])["current_time"]
@@ -71,6 +76,7 @@ def get_latest_portfolio_performance():
 def process_row(row):
     latest_perfomance = get_latest_portfolio_performance()
     portfolio = row['portfolio']
+    strategy = row['strategy']
     total_usd_value = row['total_usd_value']
     transfer_adjustment = row['transfer_adjustment']
     net_value = total_usd_value + transfer_adjustment
@@ -109,6 +115,7 @@ def process_row(row):
     mdd = min(cd, latest_mdd)
     return {
         "portfolio" : portfolio,
+        "strategy" : strategy,
         "total_usd_value" : total_usd_value,  
         "history_high": history_high,
         "nav": nav,
