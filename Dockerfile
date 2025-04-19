@@ -1,22 +1,24 @@
-FROM apache/airflow:2.10.5-python3.9
+FROM apache/airflow:2.10.5-python3.11
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
 USER root
 RUN mkdir -p /opt/airflow/logs && \
-    chown -R airflow: /opt/airflow/logs
+    chown -R airflow: /opt/airflow
 
 USER airflow
 WORKDIR /opt/airflow
 
-COPY requirements.txt ./requirements.txt
+ENV UV_COMPILE_BYTECODE=1
+ENV UV_LINK_MODE=copy
 
-RUN python -m venv .venv && \
-    . .venv/bin/activate && \
-    uv pip install --upgrade pip setuptools wheel && \
-    uv pip install -r requirements.txt
+COPY pyproject.toml ./
+COPY uv.lock ./
 
-ENV VIRTUAL_ENV="/opt/airflow/.venv"
-ENV PATH="$VIRTUAL_ENV/bin:/home/airflow/.local/bin:$PATH"
+RUN --mount=type=cache,target=/home/airflow/.cache/uv \
+    uv sync --frozen --no-dev
+
+COPY . ./
+RUN uv venv && uv sync --frozen --no-dev
 
 CMD ["bash"]
