@@ -15,10 +15,8 @@ ENV UV_LINK_MODE=copy
 COPY pyproject.toml ./
 COPY uv.lock ./
 
-RUN --mount=type=cache,target=/home/airflow/.cache/uv \
+RUN uv venv && \
+    . .venv/bin/activate && \
     uv sync --frozen --no-dev
-
-COPY . ./
-RUN uv venv && uv sync --frozen --no-dev
 
 CMD ["bash"]
