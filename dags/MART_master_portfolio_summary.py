@@ -3,8 +3,8 @@ import pandas as pd
 from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python import PythonOperator
-from ..plugins.base.mongo import MongoConnector
-from ..plugins.alert.airflow_alert import AirflowAlert
+from plugins.base.mongo import MongoConnector
+from plugins.alert.airflow_alert import AirflowAlert
 
 
 default_args = {

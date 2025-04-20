@@ -4,12 +4,12 @@ import pandas as pd
 from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python import PythonOperator
-from ..plugins.base.mongo import MongoConnector
-from ..plugins.exchange.bybit import BybitExchange
-from ..plugins.exchange.okx import OkxExchange
-from ..plugins.model.account_summary import AccountSummary, AssetBalance
-from ..plugins.utils.model_parser import model_parser
-from ..plugins.alert.airflow_alert import AirflowAlert
+from plugins.base.mongo import MongoConnector
+from plugins.exchange.bybit import BybitExchange
+from plugins.exchange.okx import OkxExchange
+from plugins.model.account_summary import AccountSummary, AssetBalance
+from plugins.utils.model_parser import model_parser
+from plugins.alert.airflow_alert import AirflowAlert
 
 default_args = {
     "owner": "airflow",
