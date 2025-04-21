@@ -2,10 +2,6 @@ FROM apache/airflow:2.10.5-python3.11
 
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
-USER root
-RUN mkdir -p /opt/airflow/logs && \
-    chown -R airflow: /opt/airflow
-
 USER airflow
 WORKDIR /opt/airflow
 
@@ -19,4 +15,11 @@ RUN uv venv && \
     . .venv/bin/activate && \
     uv sync --frozen --no-dev
 
-CMD ["bash"]
+ENV VIRTUAL_ENV="/opt/airflow/.venv" \
+    PATH="/opt/airflow/.venv/bin:${PATH}" \
+    PYTHONPATH="/opt/airflow/.venv/lib/python3.11/site-packages:${PYTHONPATH}"
+
+COPY dags/    /opt/airflow/dags
+COPY plugins/ /opt/airflow/plugins
+
+CMD ["webserver"]
