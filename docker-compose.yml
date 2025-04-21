@@ -66,17 +66,15 @@ services:
       interval: 5s
       timeout: 30s
       retries: 50
-    command: >
-      redis-server
-      --maxmemory 400mb
-      --maxmemory-policy allkeys-lru
+    command: redis-server --maxmemory 400mb --maxmemory-policy allkeys-lru
     restart: always
     mem_limit: 512m
     mem_reservation: 256m
 
   airflow-webserver:
     <<: *airflow-common
-    command: redis-server --maxmemory 400mb --maxmemory-policy allkeys-lru
+    command: >
+      bash -c "rm -f /opt/airflow/airflow-webserver.pid && airflow webserver"
     ports:
       - 8080:8080
     healthcheck:
