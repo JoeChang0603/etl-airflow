@@ -1,22 +1,21 @@
+import time
+import pandas as pd
 from datetime import datetime, timedelta
 from airflow import DAG
-from airflow.operators.python_operator import PythonOperator
-from airflow.sensors.external_task import ExternalTaskSensor
-from base.mongo import MongoConnector
-from alert.airflow_alert import AirflowAlert
-import pandas as pd
-import time
-
+from airflow.operators.python import PythonOperator
+from plugins.base.mongo import MongoConnector
+from plugins.alert.airflow_alert import AirflowAlert
 
 
 default_args = {
-    'owner': 'airflow',
-    'start_date': datetime(2025, 3, 6),
-    'depends_on_past': False,
-    'retries': 1,
-    'retry_delay': timedelta(seconds=1),
-    'on_failure_callback': AirflowAlert('slack').on_failure_callback
+    "owner": "airflow",
+    "start_date": datetime(2025, 3, 6),
+    "depends_on_past": False,
+    "retries": 1,
+    "retry_delay": timedelta(seconds=1),
+    "on_failure_callback": AirflowAlert("slack").on_failure_callback,
 }
+
 
 def merge_back_mongo(df):
     db = MongoConnector("C_MART").get_conn()
@@ -27,32 +26,35 @@ def merge_back_mongo(df):
         filter_query = {
             "exchange": row["exchange"],
             "symbol": row["symbol"],
-            "current_time": row["current_time"]
+            "current_time": row["current_time"],
         }
         # 更新內容：將整筆資料寫入，使用 $set
         update_data = {"$set": row.to_dict()}
-        
+
         # 使用 upsert=True：如果匹配不到則插入
         result = collection.update_one(filter_query, update_data, upsert=True)
         # 你可以印出結果檢查每次操作是否成功
-        print(f"Row {idx}: matched_count={result.matched_count}, modified_count={result.modified_count}")
+        print(
+            f"Row {idx}: matched_count={result.matched_count}, modified_count={result.modified_count}"
+        )
 
 
 def process_mongo_data(**kwargs):
-    
-    time.sleep(30) # Wait for exchange_funding_rate & exchange_interest_rate to be done
+    time.sleep(30)  # Wait for exchange_funding_rate & exchange_interest_rate to be done
     db = MongoConnector("C_DATA").get_conn()
 
     funding_rate_collection = db["exchange_funding_rate"]
     interest_rate_collection = db["exchange_interest_rate"]
 
     pipeline = [
-        { "$sort": { "current_time": -1 } },
+        {"$sort": {"current_time": -1}},
         {
             "$group": {
-                "_id": {"exchagne" : "$exchange",
-                        "symbol" : "$symbol"},           # Grouping by portfolio. Change this field if grouping by another key.
-                "latest_doc": { "$first": "$$ROOT" }
+                "_id": {
+                    "exchagne": "$exchange",
+                    "symbol": "$symbol",
+                },  # Grouping by portfolio. Change this field if grouping by another key.
+                "latest_doc": {"$first": "$$ROOT"},
             }
         },
         {
@@ -65,30 +67,31 @@ def process_mongo_data(**kwargs):
 
     result = []
     for idx, row in funding_rate_df.iterrows():
-        #usdt_8h_interest_rate = interest_rate_df[interest_rate_df["exchange"]==row['exchange']]['usdt_8h_interest_rate'][0]
-        usdc_8h_interest_rate = interest_rate_df[interest_rate_df["exchange"]==row['exchange']]['usdc_8h_interest_rate'][0]
+        # usdt_8h_interest_rate = interest_rate_df[interest_rate_df["exchange"]==row['exchange']]['usdt_8h_interest_rate'][0]
+        usdc_8h_interest_rate = interest_rate_df[
+            interest_rate_df["exchange"] == row["exchange"]
+        ]["usdc_8h_interest_rate"][0]
 
         data = {
-            "exchange" : row['exchange']
-            ,'symbol' : row['symbol']
-            ,'funding_rate' : row['funding_rate']
-            ,'usdc_interest_rate' : float(usdc_8h_interest_rate)
-            ,'expect_profit' : float(row['funding_rate'] - usdc_8h_interest_rate)
-            ,'current_time' : row['current_time']
-            ,'tw_time' : row['tw_time']
+            "exchange": row["exchange"],
+            "symbol": row["symbol"],
+            "funding_rate": row["funding_rate"],
+            "usdc_interest_rate": float(usdc_8h_interest_rate),
+            "expect_profit": float(row["funding_rate"] - usdc_8h_interest_rate),
+            "current_time": row["current_time"],
+            "tw_time": row["tw_time"],
         }
         result.append(data)
     merge_back_mongo(pd.DataFrame(result))
 
 
 with DAG(
-    dag_id='MART_funding_interest_rate_profit',
+    dag_id="MART_funding_interest_rate_profit",
     default_args=default_args,
-    description='Get the diff of funding rate and interest rate of every trading symbol in different exchange',
+    description="Get the diff of funding rate and interest rate of every trading symbol in different exchange",
     schedule_interval="2,7,12,17,22,27,32,37,42,47,52,57 * * * *",
-    catchup=False
+    catchup=False,
 ) as dag:
-    
     # wait_parent1 = ExternalTaskSensor(
     #     task_id='wait_parent1_task',
     #     external_dag_id='DATA_exchange_funding_rate',
@@ -108,10 +111,10 @@ with DAG(
     # )
 
     process_task = PythonOperator(
-        task_id='process_mongo_data',
+        task_id="process_mongo_data",
         python_callable=process_mongo_data,
-        provide_context=True
+        provide_context=True,
     )
 
-    #[wait_parent1,wait_parent2] >> process_task
+    # [wait_parent1,wait_parent2] >> process_task
     process_task

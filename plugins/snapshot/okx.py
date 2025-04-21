@@ -27,10 +27,14 @@ class OkxSnapshot(SnapshotBase):
         for currency in balance["details"]:
             balances[currency["ccy"]] = {
                 "total": float(currency["eq"]) if currency["eq"] != "" else 0,
-                "available": float(currency["availEq"]) if currency["availEq"] != "" else 0,
+                "available": float(currency["availEq"])
+                if currency["availEq"] != ""
+                else 0,
                 "notional": float(currency["eqUsd"]) if currency["eqUsd"] != "" else 0,
                 "liability": float(currency["liab"]) if currency["liab"] != "" else 0,
-                "interest": float(currency["interest"]) if currency["interest"] != "" else 0,
+                "interest": float(currency["interest"])
+                if currency["interest"] != ""
+                else 0,
             }
 
         account_summary = AccountSummary(
@@ -75,7 +79,9 @@ class OkxSnapshot(SnapshotBase):
                     interest=float(info["interest"]),
                     funding_fee=float(info["fundingFee"]),
                     current_time=datetime.now().replace(second=0, microsecond=0),
-                    tw_time=datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
+                    tw_time=datetime.now(tz)
+                    .replace(second=0, microsecond=0)
+                    .strftime("%Y-%m-%d %H:%M:%S"),
                 )
             )
         if positions:
@@ -84,7 +90,8 @@ class OkxSnapshot(SnapshotBase):
                 "position_info",
                 [("current_time", 1), ("portfolio", 1)],
             )
-    def floor_to_5min(self,dt):
+
+    def floor_to_5min(self, dt):
         if isinstance(dt, str):
             dt = datetime.strptime(dt, "%Y-%m-%d %H:%M:%S")
         floored_minute = (dt.minute // 5) * 5

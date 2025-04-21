@@ -8,10 +8,10 @@ x-airflow-common:
   environment:
     &airflow-common-env
     AIRFLOW__CORE__EXECUTOR: CeleryExecutor
-    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@127.0.0.1:5432/airflow
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
     #AIRFLOW__CORE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres/airflow
-    AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@127.0.0.1:5432/airflow
-    AIRFLOW__CELERY__BROKER_URL: redis://:@127.0.0.1:6379/0
+    AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres:5432/airflow
+    AIRFLOW__CELERY__BROKER_URL: redis://:@redis:6379/0
     AIRFLOW__CORE__FERNET_KEY: ''
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
     AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth'
@@ -24,7 +24,7 @@ x-airflow-common:
     # _PIP_ADDITIONAL_REQUIREMENTS: ${_PIP_ADDITIONAL_REQUIREMENTS:-}
   volumes:
     - ./dags:/opt/airflow/dags
-    - ./logs:/opt/airflow/logs:z
+    - logs-volume:/opt/airflow/logs
     - ./plugins:/opt/airflow/plugins
     - ./download:/tmp/download
     # - :/opt/airflow/webserver_config.py
@@ -115,7 +115,7 @@ services:
       timeout: 10s
       retries: 5
     restart: always
-    
+
   airflow-worker-2:
     <<: *airflow-common
     command: >
@@ -134,7 +134,7 @@ services:
       timeout: 10s
       retries: 5
     restart: always
-  
+
   # airflow-worker-3:
   #   <<: *airflow-common
   #   command: >
@@ -152,7 +152,7 @@ services:
     #   retries: 5
   #   restart: always
 
-  
+
   # airflow-worker-4:
   #   <<: *airflow-common
   #   command: celery worker
@@ -165,7 +165,7 @@ services:
   #     retries: 5
   #   restart: always
 
- 
+
 
   airflow-init:
     <<: *airflow-common
@@ -190,3 +190,4 @@ services:
   #   restart: always
 volumes:
   postgres-data:
+  logs-volume:

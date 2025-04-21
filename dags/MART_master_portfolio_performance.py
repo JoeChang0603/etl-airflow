@@ -1,21 +1,19 @@
+import time
+import pandas as pd
 from datetime import datetime, timedelta
 from airflow import DAG
-from airflow.operators.python_operator import PythonOperator
-from airflow.sensors.external_task import ExternalTaskSensor
-from base.mongo import MongoConnector
-from alert.airflow_alert import AirflowAlert
-import pandas as pd
-import time
-
+from airflow.operators.python import PythonOperator
+from plugins.base.mongo import MongoConnector
+from plugins.alert.airflow_alert import AirflowAlert
 
 
 default_args = {
-    'owner': 'airflow',
-    'start_date': datetime(2025, 3, 6),
-    'depends_on_past': False,
-    'retries': 1,
-    'retry_delay': timedelta(seconds=1),
-    'on_failure_callback': AirflowAlert('slack').on_failure_callback
+    "owner": "airflow",
+    "start_date": datetime(2025, 3, 6),
+    "depends_on_past": False,
+    "retries": 1,
+    "retry_delay": timedelta(seconds=1),
+    "on_failure_callback": AirflowAlert("slack").on_failure_callback,
 }
 
 
@@ -27,52 +25,69 @@ C_MART = MongoConnector("C_MART")
 master_portfolio_performance = C_MART.get_collection("master_portfolio_performance")
 
 
-
 def get_active_account_summary():
-
     pipeline = [
-        { "$sort": { "current_time": -1 } },
+        {"$sort": {"current_time": -1}},
         {
             "$group": {
-                "_id": {"portfolio" : "$portfolio"},           # Grouping by portfolio. Change this field if grouping by another key.
-                "latest_doc": { "$first": "$$ROOT" }
+                "_id": {
+                    "portfolio": "$portfolio"
+                },  # Grouping by portfolio. Change this field if grouping by another key.
+                "latest_doc": {"$first": "$$ROOT"},
             }
         },
-        {
-            "$replaceRoot": {"newRoot": "$latest_doc"}
-        },
+        {"$replaceRoot": {"newRoot": "$latest_doc"}},
     ]
-    portfolio_df = pd.DataFrame(list(portfolio.find({"status":"active"})))
+    portfolio_df = pd.DataFrame(list(portfolio.find({"status": "active"})))
     account_summary_df = pd.DataFrame(list(account_summary.aggregate(pipeline)))
 
-    df = pd.merge(portfolio_df, account_summary_df, on='portfolio', how='inner')\
-           .loc[:, ["portfolio", "master_portfolio", "current_time", "tw_time", "total_usd_value", "transfer_adjustment"]]
-    df['total_usd_value'] = df['total_usd_value'].apply(lambda x: round(x,10))
-    df['transfer_adjustment'] = df['transfer_adjustment'].apply(lambda x: round(x,10))
-    df = df.groupby(["master_portfolio", "current_time", "tw_time"]).agg({"total_usd_value": "sum", "transfer_adjustment": "sum"}).reset_index()
-    return df[~((df['total_usd_value'] == 0) & (df['transfer_adjustment'] == 0))]
+    df = pd.merge(portfolio_df, account_summary_df, on="portfolio", how="inner").loc[
+        :,
+        [
+            "portfolio",
+            "master_portfolio",
+            "current_time",
+            "tw_time",
+            "total_usd_value",
+            "transfer_adjustment",
+        ],
+    ]
+    df["total_usd_value"] = df["total_usd_value"].apply(lambda x: round(x, 10))
+    df["transfer_adjustment"] = df["transfer_adjustment"].apply(lambda x: round(x, 10))
+    df = (
+        df.groupby(["master_portfolio", "current_time", "tw_time"])
+        .agg({"total_usd_value": "sum", "transfer_adjustment": "sum"})
+        .reset_index()
+    )
+    return df[~((df["total_usd_value"] == 0) & (df["transfer_adjustment"] == 0))]
+
 
 def get_latest_portfolio_performance():
-    latest_time = master_portfolio_performance.find_one(sort=[("current_time", -1)])["current_time"]
+    latest_time = master_portfolio_performance.find_one(sort=[("current_time", -1)])[
+        "current_time"
+    ]
     query = {"current_time": latest_time}
 
     return pd.DataFrame(list(master_portfolio_performance.find(query)))
 
+
 def process_row(row):
     latest_perfomance = get_latest_portfolio_performance()
-    master_portfolio = row['master_portfolio']
-    total_usd_value = row['total_usd_value']
-    transfer_adjustment = row['transfer_adjustment']
+    master_portfolio = row["master_portfolio"]
+    total_usd_value = row["total_usd_value"]
+    transfer_adjustment = row["transfer_adjustment"]
     net_value = total_usd_value + transfer_adjustment
     try:
-        latest_stats = latest_perfomance[latest_perfomance['master_portfolio'] == row['master_portfolio']]
-        latest_history_high = latest_stats['history_high'].values[0]
-        latest_nav = latest_stats['nav'].values[0]
-        latest_total_usd_value = latest_stats['total_usd_value'].values[0]
-        latest_crr = latest_stats['crr'].values[0]
-        latest_mdd = latest_stats['mdd'].values[0]
-        
-    except Exception as e:
+        latest_stats = latest_perfomance[
+            latest_perfomance["master_portfolio"] == row["master_portfolio"]
+        ]
+        latest_history_high = latest_stats["history_high"].values[0]
+        latest_nav = latest_stats["nav"].values[0]
+        latest_total_usd_value = latest_stats["total_usd_value"].values[0]
+        latest_crr = latest_stats["crr"].values[0]
+        latest_mdd = latest_stats["mdd"].values[0]
+
+    except Exception:
         latest_history_high = 0
         latest_nav = 100
         latest_total_usd_value = net_value
@@ -98,41 +113,42 @@ def process_row(row):
     # maximum drawdown (mdd)
     mdd = min(cd, latest_mdd)
 
-
     return {
-        "master_portfolio" : master_portfolio,
-        "total_usd_value" : total_usd_value,  
+        "master_portfolio": master_portfolio,
+        "total_usd_value": total_usd_value,
         "history_high": history_high,
         "nav": nav,
         "current_return": current_return,
         "crr": crr,
         "cd": cd,
         "mdd": mdd,
-        "current_time": row['current_time'],
-        "tw_time": row['tw_time']
+        "current_time": row["current_time"],
+        "tw_time": row["tw_time"],
     }
 
+
 def process_mongo_data(**kwargs):
-    time.sleep(30) # Wait for account_summary_1_minute to be done
+    time.sleep(30)  # Wait for account_summary_1_minute to be done
     latest_account_summary = get_active_account_summary()
     processed = latest_account_summary.apply(process_row, axis=1)
     result = pd.DataFrame(list(processed))
-    C_MART.merge_data(result, "master_portfolio_performance", ['master_portfolio', 'current_time'])
+    C_MART.merge_data(
+        result, "master_portfolio_performance", ["master_portfolio", "current_time"]
+    )
     return result
 
 
 with DAG(
-    dag_id='MART_master_portfolio_performance',
+    dag_id="MART_master_portfolio_performance",
     default_args=default_args,
-    description='cauculate the NAV(Net Asset Value),Current Return,CRR(Cumulative Return),CD(Current DrowDown),MDD(Maximum DrowDown)',
+    description="cauculate the NAV(Net Asset Value),Current Return,CRR(Cumulative Return),CD(Current DrowDown),MDD(Maximum DrowDown)",
     schedule_interval="2,7,12,17,22,27,32,37,42,47,52,57 * * * *",
-    catchup=False
+    catchup=False,
 ) as dag:
-
     process_task = PythonOperator(
-        task_id='process_mongo_data',
+        task_id="process_mongo_data",
         python_callable=process_mongo_data,
-        provide_context=True
+        provide_context=True,
     )
 
     process_task

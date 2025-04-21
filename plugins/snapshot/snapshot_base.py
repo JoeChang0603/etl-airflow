@@ -23,7 +23,9 @@ class SnapshotBase:
             "leverage": self.portfolio["leverage"],
             "master_portfolio": self.portfolio["master_portfolio"],
             "current_time": datetime.now().replace(second=0, microsecond=0),
-            "tw_time": datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S"),
+            "tw_time": datetime.now(tz)
+            .replace(second=0, microsecond=0)
+            .strftime("%Y-%m-%d %H:%M:%S"),
         }
         self.insert_data(data, "strategy_log", [("current_time", 1), ("portfolio", 1)])
         return data

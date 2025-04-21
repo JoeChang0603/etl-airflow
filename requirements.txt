@@ -1,3 +1,0 @@
-pymongo==4.11.1
-ccxt==4.4.62
-pandas==2.2.3

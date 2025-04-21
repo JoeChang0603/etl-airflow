@@ -8,6 +8,7 @@ import pytz
 
 tz = pytz.timezone("Asia/Taipei")
 
+
 class BybitSnapshot(SnapshotBase):
     def __init__(self, portfolio):
         super().__init__(portfolio)
@@ -22,15 +23,19 @@ class BybitSnapshot(SnapshotBase):
     def snapshot_account_summary(self):
         account_data = self.exchange.get_balance()["list"][0]
         balances = {}
-        
+
         for asset in account_data["coin"]:
-            tmp = model_parser(AssetBalance(
-                total=asset["walletBalance"],
-                available=float(asset["equity"]),
-                notional=float(asset["usdValue"]),
-                liability=float(asset["cumRealisedPnl"]),
-                interest=float(asset["accruedInterest"]) if asset["accruedInterest"] != '' else 0.0,
-            ))
+            tmp = model_parser(
+                AssetBalance(
+                    total=asset["walletBalance"],
+                    available=float(asset["equity"]),
+                    notional=float(asset["usdValue"]),
+                    liability=float(asset["cumRealisedPnl"]),
+                    interest=float(asset["accruedInterest"])
+                    if asset["accruedInterest"] != ""
+                    else 0.0,
+                )
+            )
             balances[asset["coin"]] = tmp
 
         account_summary = AccountSummary(
@@ -85,7 +90,8 @@ class BybitSnapshot(SnapshotBase):
                 "position_info",
                 [("current_time", 1), ("portfolio", 1)],
             )
-    def floor_to_5min(self,dt):
+
+    def floor_to_5min(self, dt):
         if isinstance(dt, str):
             dt = datetime.strptime(dt, "%Y-%m-%d %H:%M:%S")
         floored_minute = (dt.minute // 5) * 5

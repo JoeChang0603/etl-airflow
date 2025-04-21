@@ -10,7 +10,7 @@ class MongoConnector:
 
     def get_conn(self):
         return self.db
-    
+
     def get_collection(self, collection):
         return self.db[collection]
 
@@ -25,7 +25,7 @@ class MongoConnector:
             self.db[collection].insert_one(data)
         self.db[collection].create_index(index)
         print(f"Insert completed !!! \n{data}")
-    
+
     def merge_data(self, data, collection, index=None):
         """
         Merge data to MongoDB
@@ -33,33 +33,26 @@ class MongoConnector:
         collection: MongoDB collection
         index: column index for upser
         """
+
         def build_filter(item):
             if index and isinstance(index, list):
                 return {key: item[key] for key in index}
             else:
                 return {"_id": item["_id"]}
-    
+
         if isinstance(data, list):
             for item in data:
                 filter_query = build_filter(item)
                 self.db[collection].update_one(
-                    filter_query,
-                    {"$set": item},
-                    upsert=True
+                    filter_query, {"$set": item}, upsert=True
                 )
         elif isinstance(data, dict):
             filter_query = build_filter(data)
-            self.db[collection].update_many(
-                filter_query,
-                {"$set": data},
-                upsert=True
-            )
+            self.db[collection].update_many(filter_query, {"$set": data}, upsert=True)
         elif isinstance(data, pd.DataFrame):
             for item in data.to_dict("records"):
                 filter_query = build_filter(item)
                 self.db[collection].update_one(
-                    filter_query,
-                    {"$set": item},
-                    upsert=True
+                    filter_query, {"$set": item}, upsert=True
                 )
         print(f"Merge completed !!! \n{data}")
