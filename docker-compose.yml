@@ -76,8 +76,7 @@ services:
 
   airflow-webserver:
     <<: *airflow-common
-    command: >
-      bash -c "rm -f /opt/airflow/airflow-webserver.pid && airflow webserver"
+    command: redis-server --maxmemory 400mb --maxmemory-policy allkeys-lru
     ports:
       - 8080:8080
     healthcheck:
