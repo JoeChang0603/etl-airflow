@@ -17,7 +17,7 @@ default_args = {
     "on_failure_callback": AirflowAlert("slack").on_failure_callback,
 }
 
-T_DATA = MongoConnector("T_DATA")
+C_DATA = MongoConnector("C_DATA")
 symbol_list = [
     "BTC-USDT-SWAP",
     "ETH-USDT-SWAP",
@@ -74,7 +74,7 @@ def funding_rate_snapshot(**kwargs):
         result.append(okx_snapshot(symbol))
         result.append(bybit_snapshot(symbol))
         result.append(bitmart_snapshot(symbol))
-    T_DATA.merge_data(
+    C_DATA.merge_data(
         result, "exchange_funding_rate", ["exchange","symbol","current_time"]
     )
     return(result)
