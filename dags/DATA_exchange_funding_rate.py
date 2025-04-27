@@ -1,12 +1,12 @@
-import pytz
-import requests
-from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python import PythonOperator
+from krex.okx.client import Client as Okx_Client
+from krex.bybit.client import Client as Bybit_Client
+from krex.bitmart.client import Client as Bitmart_Client
 from plugins.base.mongo import MongoConnector
 from plugins.alert.airflow_alert import AirflowAlert
-
-tz = pytz.timezone("Asia/Taipei")
+from datetime import datetime, timedelta
+import time
 
 default_args = {
     "owner": "airflow",
@@ -17,65 +17,75 @@ default_args = {
     "on_failure_callback": AirflowAlert("slack").on_failure_callback,
 }
 
-exchange_dic = {
-    "bybit": {
-        "url": "https://api.bybit.com",
-        "funding_rate_endpoint": "/v5/market/tickers",
+T_DATA = MongoConnector("T_DATA")
+symbol_list = [
+    "BTC-USDT-SWAP",
+    "ETH-USDT-SWAP",
+]
+
+def time_interval_calculate(start_time, end_time):
+    diff_hours = abs(int(start_time) / 1000 - int(end_time) / 1000) / 3600
+    return f"{int(diff_hours)}h"
+
+
+def okx_snapshot(symbol):
+    client = Okx_Client()
+    data = client.get_funding_rate_history(product_symbol=symbol, limit="2")['data']
+    snapshot_result = {
+        "exchange": "okx",
+        "symbol": symbol,
+        "funding_rate": float(data[0]['fundingRate']),
+        "time_interval" : time_interval_calculate(data[0]['fundingTime'], data[1]['fundingTime']),
+        "current_time": datetime.utcfromtimestamp(int(data[0]['fundingTime']) / 1000),
+        "tw_time": (datetime.utcfromtimestamp(int(data[0]['fundingTime']) / 1000) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S"),
     }
-}
+    return snapshot_result
 
+def bybit_snapshot(symbol):
+    client = Bybit_Client()
+    data = client.get_funding_rate_history(product_symbol=symbol, limit="2")['result']['list']
+    snapshot_result = {
+        "exchange": "bybit",
+        "symbol": symbol,
+        "funding_rate": float(data[0]['fundingRate']),
+        "time_interval" : time_interval_calculate(data[0]['fundingRateTimestamp'], data[1]['fundingRateTimestamp']),
+        "current_time": datetime.utcfromtimestamp(int(data[0]['fundingRateTimestamp']) / 1000),
+        "tw_time": (datetime.utcfromtimestamp(int(data[0]['fundingRateTimestamp']) / 1000) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    return snapshot_result
 
-def get_funding_rate(exchange, symbol, category):
-    base_url = exchange_dic[exchange]["url"]
-    endpoint = exchange_dic[exchange]["funding_rate_endpoint"]
-    params = {"category": category, "symbol": symbol}
-    response = requests.get(base_url + endpoint, params=params)
-    data = response.json()
-    if data["retCode"] == 0:
-        funding_rate = data["result"]["list"][0]["fundingRate"]
-        return funding_rate
-    else:
-        return None
-
-
-def floor_to_5min(dt):
-    if isinstance(dt, str):
-        dt = datetime.strptime(dt, "%Y-%m-%d %H:%M:%S")
-    floored_minute = (dt.minute // 5) * 5
-    return dt.replace(minute=floored_minute, second=0, microsecond=0)
-
+def bitmart_snapshot(symbol):
+    client = Bitmart_Client()
+    data = client.get_funding_rate_history(product_symbol=symbol, limit="2")['data']['list']
+    snapshot_result = {
+        "exchange": "bitmart",
+        "symbol": symbol,
+        "funding_rate": float(data[0]['funding_rate']),
+        "time_interval" : time_interval_calculate(data[0]['funding_time'], data[1]['funding_time']),
+        "current_time": datetime.utcfromtimestamp(int(data[0]['funding_time']) / 1000),
+        "tw_time": (datetime.utcfromtimestamp(int(data[0]['funding_time']) / 1000) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    return snapshot_result
 
 def funding_rate_snapshot(**kwargs):
-    mongo = MongoConnector("C_DATA").get_conn()
+    time.sleep(10)
     result = []
-    for exchange in exchange_dic:
-        funding_rate_swap = get_funding_rate(exchange, "BTCUSDT", "linear")
-        funding_rate_inverse = get_funding_rate(exchange, "BTCUSD", "inverse")
+    for symbol in symbol_list:
+        result.append(okx_snapshot(symbol))
+        result.append(bybit_snapshot(symbol))
+        result.append(bitmart_snapshot(symbol))
+    T_DATA.merge_data(
+        result, "exchange_funding_rate", ["exchange","symbol","current_time"]
+    )
+    return(result)
 
-        swap_snapshot_data = {
-            "exchange": exchange,
-            "symbol": "BTC-USDT-SWAP",
-            "funding_rate": float(funding_rate_swap),
-            "current_time": floor_to_5min(datetime.now()),
-            "tw_time": floor_to_5min(datetime.now(tz)).strftime("%Y-%m-%d %H:%M:%S"),
-        }
-        interest_snapshot_data = {
-            "exchange": exchange,
-            "symbol": "BTC-USD-INVERSE",
-            "funding_rate": float(funding_rate_inverse),
-            "current_time": floor_to_5min(datetime.now()),
-            "tw_time": floor_to_5min(datetime.now(tz)).strftime("%Y-%m-%d %H:%M:%S"),
-        }
-        result.append(swap_snapshot_data)
-        result.append(interest_snapshot_data)
-    mongo["exchange_funding_rate"].insert_many(result)
 
 
 with DAG(
     dag_id="DATA_exchange_funding_rate",
     default_args=default_args,
     description="Snapshot funding rates per exchange",
-    schedule_interval="*/5 * * * *",
+    schedule_interval="0 */2 * * *",
     catchup=False,
 ) as dag:
     process_task = PythonOperator(

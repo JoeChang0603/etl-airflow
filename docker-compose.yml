@@ -24,7 +24,7 @@ x-airflow-common:
     # _PIP_ADDITIONAL_REQUIREMENTS: ${_PIP_ADDITIONAL_REQUIREMENTS:-}
   volumes:
     - ./dags:/opt/airflow/dags
-    - logs-volume:/opt/airflow/logs
+    - ./logs:/opt/airflow/logs
     - ./plugins:/opt/airflow/plugins
     - ./download:/tmp/download
     # - :/opt/airflow/webserver_config.py
@@ -187,4 +187,3 @@ services:
   #   restart: always
 volumes:
   postgres-data:
-  logs-volume:
