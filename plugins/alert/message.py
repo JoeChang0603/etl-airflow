@@ -3,22 +3,24 @@
 # import pytz
 
 # tz = pytz.timezone("Asia/Taipei")
-def format_massage(context, **kwargs):
+def format_message(context, **kwargs):
     local_dt = context.get("execution_date")
     # utc_dt = local_dt.in_timezone("UTC")
     tw_dt = local_dt.in_timezone("Asia/Taipei")
     options = {"icon": ":large_blue_circle:", "title": "[not provided]"}
     options.update(kwargs)
     slack_msg = """
-    ==================================================-
-    {icon} *{title}*
-    ==================================================
-    *Task*: {task}
-    *Dag*: {dag}
-    *Execution Time(UTC):*: {execution_date}
-    *Execution Time(TW):*: {tw_dt}
-    *Log Url*: {log_url}
-    *error_message*: {error_message}
+```
+==================================================-
+{icon} *{title}*
+==================================================
+*Task*: {task}
+*Dag*: {dag}
+*Execution Time(UTC):*: {execution_date}
+*Execution Time(TW):*: {tw_dt}
+*Log Url*: {log_url}
+*error_message*: {error_message}
+```
     """.format(
         icon=options["icon"],
         title=options["title"],

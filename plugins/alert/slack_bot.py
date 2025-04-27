@@ -1,5 +1,5 @@
 from airflow.providers.slack.operators.slack_webhook import SlackWebhookOperator
-from alert.massage import format_massage
+from plugins.alert.message import format_message
 
 
 class SlackBot:
@@ -19,15 +19,15 @@ class SlackBot:
 
     def post_alert(self, context, **kwargs):
         kwargs["icon"] = ":red_circle:"
-        message = format_massage(context, **kwargs)
+        message = format_message(context, **kwargs)
         return self.post_message(context, message)
 
     def post_info(self, context, **kwargs):
         kwargs["icon"] = ":large_green_circle:"
-        message = format_massage(context, **kwargs)
+        message = format_message(context, **kwargs)
         return self.post_message(context, message)
 
     def post_warning(self, context, **kwargs):
         kwargs["icon"] = ":large_orange_circle:"
-        message = format_massage(context, **kwargs)
+        message = format_message(context, **kwargs)
         return self.post_message(context, message)
