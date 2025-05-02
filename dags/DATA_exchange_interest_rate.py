@@ -1,7 +1,6 @@
 from datetime import datetime, timedelta
 from krex.okx.client import Client as Okx_Client
 from krex.bybit.client import Client as Bybit_Client
-from krex.bitmart.client import Client as Bitmart_Client
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 from plugins.base.mongo import MongoConnector
