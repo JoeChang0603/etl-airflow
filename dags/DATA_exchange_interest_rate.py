@@ -20,16 +20,16 @@ default_args = {
 
 tz = pytz.timezone("Asia/Taipei")
 
-T_DATA = MongoConnector("T_DATA")
+C_DATA = MongoConnector("C_DATA")
 currency_list = [
     "USDT",
     "USD",
     "USDC"
 ]
 
-current_time = datetime.now().replace(second=0, microsecond=0)
+current_time = datetime.now().replace(minute=0, second=0, microsecond=0)
 tw_time = (
-    datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
+    datetime.now(tz).replace(minute=0, second=0, microsecond=0).strftime("%Y-%m-%d %H")
 )
 
 def okx_snapshot(currency):
@@ -85,7 +85,7 @@ def interest_rate_snapshot(**kwargs):
         data.append(okx_snapshot(currency))
         data.append(bybit_snapshot(currency))
     result = [row for row in data if row is not None]
-    T_DATA.merge_data(
+    C_DATA.merge_data(
         result, "exchange_interest_rate", ["exchange","currency","current_time"]
     )
     return(result)
