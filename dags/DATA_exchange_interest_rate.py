@@ -29,7 +29,7 @@ currency_list = [
 
 current_time = datetime.now().replace(minute=0, second=0, microsecond=0)
 tw_time = (
-    datetime.now(tz).replace(minute=0, second=0, microsecond=0).strftime("%Y-%m-%d %H")
+    datetime.now(tz).replace(minute=0, second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
 )
 
 def okx_snapshot(currency):
