@@ -1,89 +1,101 @@
-import pytz
-import requests
 from datetime import datetime, timedelta
+from krex.okx.client import Client as Okx_Client
+from krex.bybit.client import Client as Bybit_Client
+from krex.bitmart.client import Client as Bitmart_Client
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 from plugins.base.mongo import MongoConnector
 from plugins.alert.airflow_alert import AirflowAlert
-
-
-tz = pytz.timezone("Asia/Taipei")
+import pytz
+import time
 
 default_args = {
     "owner": "airflow",
-    "start_date": datetime(2025, 3, 12),
+    "start_date": datetime(2025, 5, 2),
     "depends_on_past": False,
     "retries": 1,
     "retry_delay": timedelta(seconds=1),
     "on_failure_callback": AirflowAlert("slack").on_failure_callback,
 }
 
-exchange_dic = {
-    "bybit": {
-        "url": "https://api.bybit.com",
-        "interest_rate_endpoint": "/v5/crypto-loan/loanable-data",
-    }
-}
+tz = pytz.timezone("Asia/Taipei")
 
+T_DATA = MongoConnector("T_DATA")
+currency_list = [
+    "USDT",
+    "USD",
+    "USDC"
+]
 
-def get_interest_rate(exchange, currency="USDC", vip_level="VIP0"):
-    base_url = exchange_dic[exchange]["url"]
-    endpoint = exchange_dic[exchange]["interest_rate_endpoint"]
+current_time = datetime.now().replace(second=0, microsecond=0)
+tw_time = (
+    datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
+)
 
-    params = {"currency": currency, "vipLevel": vip_level}
-
+def okx_snapshot(currency):
+    client = Okx_Client(
+        api_key="afef1997-a90a-4dd2-bc2e-c74b500bbb03",
+        api_secret="186529BB2AAD75A6B88E63A7EC1D3179",
+        passphrase="Aras1234@",
+    )
     try:
-        response = requests.get(base_url + endpoint, params=params)
-
-        if response.status_code == 200:
-            data = response.json()
-            if data["retCode"] == 0:
-                loan_info = data["result"]["vipCoinList"][0]["list"][0]
-                return float(loan_info["flexibleHourlyInterestRate"])
-            else:
-                print(f"Error: {data['retMsg']}")
-                return None
-        else:
-            print(f"Request failed with status code: {response.status_code}")
-            return None
-
+        data = client.get_interest_rate(ccy=currency)['data'][0]
+        snapshot_result = {
+            "exchange": "okx",
+            "currency": currency,
+            "interest_rate": float(data['interestRate']),
+            'apr': float(data['interestRate']) * 24 * 365,
+            "current_time": current_time,
+            "tw_time": tw_time,
+        }
+        return snapshot_result
+        
     except Exception as e:
-        print(f"Error occurred: {str(e)}")
-        return None
+        print(f"Error occurred while fetching data from OKX: {str(e)}")
+        pass
 
+def bybit_snapshot(currency):
+    BYBIT_API_KEY = "VLOpq0qMKPNWhMbKVH"
+    BYBIT_API_SECRET = "Q3OKhzHiVSOYE2tF8ns2My4mQU7B8d5MnbOt"
 
-def floor_to_5min(dt):
-    if isinstance(dt, str):
-        dt = datetime.strptime(dt, "%Y-%m-%d %H:%M:%S")
-    floored_minute = (dt.minute // 5) * 5
-    return dt.replace(minute=floored_minute, second=0, microsecond=0)
-
+    client = Bybit_Client(
+        api_key=BYBIT_API_KEY
+        , api_secret=BYBIT_API_SECRET
+    )
+    try:
+        data = client.get_historical_interest_rate(currency=currency)['result']['list'][0]
+        snapshot_result = {
+            "exchange": "bybit",
+            "currency": currency,
+            "interest_rate": float(data['hourlyBorrowRate']),
+            'apr': float(data['hourlyBorrowRate']) * 24 * 365,
+            "current_time": current_time,
+            "tw_time": tw_time,
+        }
+        return snapshot_result
+        
+    except Exception as e:
+        print(f"Error occurred while fetching data from Bybit: {str(e)}")
+        pass
 
 def interest_rate_snapshot(**kwargs):
-    mongo = MongoConnector("C_DATA").get_conn()
-    result = []
-    for exchange in exchange_dic:
-        usdc_interest_rate = get_interest_rate(exchange, "USDC", "VIP0")
-        usdt_interest_rate = get_interest_rate(exchange, "USDT", "VIP0")
-
-        interest_snapshot_data = {
-            "exchange": "bybit",
-            "usdc_interest_rate": usdc_interest_rate,
-            "usdc_8h_interest_rate": usdc_interest_rate * 8,
-            "usdt_interest_rate": usdt_interest_rate,
-            "usdt_8h_interest_rate": usdt_interest_rate * 8,
-            "current_time": floor_to_5min(datetime.now()),
-            "tw_time": floor_to_5min(datetime.now(tz)).strftime("%Y-%m-%d %H:%M:%S"),
-        }
-        result.append(interest_snapshot_data)
-    mongo["exchange_interest_rate"].insert_many(result)
+    time.sleep(10)
+    data = []
+    for currency in currency_list:
+        data.append(okx_snapshot(currency))
+        data.append(bybit_snapshot(currency))
+    result = [row for row in data if row is not None]
+    T_DATA.merge_data(
+        result, "exchange_interest_rate", ["exchange","currency","current_time"]
+    )
+    return(result)
 
 
 with DAG(
     dag_id="DATA_exchange_interest_rate",
     default_args=default_args,
     description="Snapshot interest rates per exchange",
-    schedule_interval="*/5 * * * *",
+    schedule_interval="0 * * * *",
     catchup=False,
 ) as dag:
     process_task = PythonOperator(
