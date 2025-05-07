@@ -28,7 +28,7 @@ tw_time = (
 SNAPSHOT_INTERVAL = 1
 
 
-def set_transfer_adjustment(portfolio):
+def set_transfer_adjustment(portfolio, account_summary_collection):
     latest_two_times = [current_time,current_time - timedelta(minutes=1)]
     query = {"portfolio": portfolio, "current_time": {"$in": latest_two_times}}
     docs = pd.DataFrame(list(account_summary_collection.find(query)))
@@ -157,7 +157,7 @@ def portfolio_snapshot(**kwargs):
     docs = list(account_summary_collection.find(query))
     portfolios = set(doc["portfolio"] for doc in docs if "portfolio" in doc)
     for portfolio in portfolios:
-        set_transfer_adjustment(portfolio)
+        set_transfer_adjustment(portfolio, account_summary_collection)
 
 
 with DAG(
