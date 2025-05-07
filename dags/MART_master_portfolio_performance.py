@@ -62,8 +62,8 @@ def get_active_account_summary():
     return df[~((df["total_usd_value"] == 0) & (df["transfer_adjustment"] == 0))]
 
 
-def get_latest_portfolio_performance():
-    latest_time = master_portfolio_performance.find_one(sort=[("current_time", -1)])[
+def get_latest_portfolio_performance(master_portfolio):
+    latest_time = master_portfolio_performance.find_one({"master_portfolio": master_portfolio},sort=[("current_time", -1)])[
         "current_time"
     ]
     query = {"current_time": latest_time}
@@ -72,8 +72,9 @@ def get_latest_portfolio_performance():
 
 
 def process_row(row):
-    latest_perfomance = get_latest_portfolio_performance()
     master_portfolio = row["master_portfolio"]
+    latest_perfomance = get_latest_portfolio_performance(master_portfolio)
+
     total_usd_value = row["total_usd_value"]
     transfer_adjustment = row["transfer_adjustment"]
     net_value = total_usd_value + transfer_adjustment
