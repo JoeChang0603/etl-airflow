@@ -19,6 +19,7 @@ default_args = {
     "on_failure_callback": AirflowAlert("slack").on_failure_callback,
 }
 
+mongo = MongoConnector("C_DATA")
 tz = pytz.timezone("Asia/Taipei")
 current_time = datetime.now().replace(second=0, microsecond=0)
 tw_time = (
