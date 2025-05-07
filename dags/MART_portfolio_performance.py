@@ -52,8 +52,8 @@ def get_active_account_summary(target_time=None):
     return df
 
 
-def get_latest_portfolio_performance():
-    latest_time = portfolio_performance.find_one(sort=[("current_time", -1)])[
+def get_latest_portfolio_performance(portfolio):
+    latest_time = portfolio_performance.find_one({"portfolio": portfolio},sort=[("current_time", -1)])[
         "current_time"
     ]
     query = {"current_time": latest_time}
@@ -62,8 +62,8 @@ def get_latest_portfolio_performance():
 
 
 def process_row(row):
-    latest_perfomance = get_latest_portfolio_performance()
     portfolio = row["portfolio"]
+    latest_perfomance = get_latest_portfolio_performance(portfolio)
     strategy = row["strategy"]
     total_usd_value = row["total_usd_value"]
     transfer_adjustment = row["transfer_adjustment"]
