@@ -21,7 +21,7 @@ default_args = {
 
 mongo = MongoConnector("C_DATA")
 tz = pytz.timezone("Asia/Taipei")
-current_time = datetime.now().replace(second=0, microsecond=0)
+current_time = datetime.utcnow().replace(second=0, microsecond=0)
 tw_time = (
     datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
 )
@@ -148,7 +148,15 @@ def portfolio_snapshot(**kwargs):
     
     #Update transfer_adjustment
     account_summary_collection = mongo.get_collection("account_summary_1_minute")
-    for portfolio in active_portfolios:
+    query = {
+        "current_time": {
+            "$gte": current_time - timedelta(minutes=1),
+            "$lte": current_time
+        }
+    }
+    docs = list(account_summary_collection.find(query))
+    portfolios = set(doc["portfolio"] for doc in docs if "portfolio" in doc)
+    for portfolio in portfolios:
         set_transfer_adjustment(portfolio)
 
 
