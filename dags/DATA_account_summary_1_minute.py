@@ -19,8 +19,6 @@ default_args = {
     "on_failure_callback": AirflowAlert("slack").on_failure_callback,
 }
 
-mongo = MongoConnector("C_DATA")
-account_summary_collection = mongo.get_collection("account_summary")
 tz = pytz.timezone("Asia/Taipei")
 current_time = datetime.now().replace(second=0, microsecond=0)
 tw_time = (
@@ -30,9 +28,7 @@ SNAPSHOT_INTERVAL = 1
 
 
 def set_transfer_adjustment(portfolio):
-    latest_two_times = sorted(
-        account_summary_collection.distinct("current_time"), reverse=True
-    )[:2]
+    latest_two_times = [current_time,current_time - timedelta(minutes=1)]
     query = {"portfolio": portfolio, "current_time": {"$in": latest_two_times}}
     docs = pd.DataFrame(list(account_summary_collection.find(query)))
 
@@ -144,11 +140,16 @@ def portfolio_snapshot(**kwargs):
             elif portfolio["exchange"] == "bybit":
                 bybit_snapshot_account_summary(portfolio)
 
-            set_transfer_adjustment(portfolio)
         except Exception:
             traceback.print_exc()
             print(f"Error processing portfolio: {portfolio['portfolio']}")
             continue
+    
+    #Update transfer_adjustment
+    mongo = MongoConnector("C_DATA")
+    account_summary_collection = mongo.get_collection("account_summary_1_minute")
+    for portfolio in active_portfolios:
+        set_transfer_adjustment(portfolio)
 
 
 with DAG(
