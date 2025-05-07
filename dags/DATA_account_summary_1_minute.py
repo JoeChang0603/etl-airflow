@@ -146,7 +146,6 @@ def portfolio_snapshot(**kwargs):
             continue
     
     #Update transfer_adjustment
-    mongo = MongoConnector("C_DATA")
     account_summary_collection = mongo.get_collection("account_summary_1_minute")
     for portfolio in active_portfolios:
         set_transfer_adjustment(portfolio)
