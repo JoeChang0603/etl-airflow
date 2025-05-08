@@ -39,7 +39,7 @@ def get_active_account_summary():
         },
         {"$replaceRoot": {"newRoot": "$latest_doc"}},
     ]
-    portfolio_df = pd.DataFrame(list(portfolio.find({"status": "active"})))
+    portfolio_df = pd.DataFrame(list(portfolio.find({})))
     account_summary_df = pd.DataFrame(list(account_summary.aggregate(pipeline)))
 
     df = pd.merge(portfolio_df, account_summary_df, on="portfolio", how="inner").loc[
@@ -53,6 +53,9 @@ def get_active_account_summary():
             "transfer_adjustment",
         ],
     ]
+    cutoff_time = current_time - timedelta(minutes=5)
+    df[df["current_time"] >= cutoff_time]
+
     df["total_usd_value"] = df["total_usd_value"].apply(lambda x: round(x, 10))
     df["transfer_adjustment"] = df["transfer_adjustment"].apply(lambda x: round(x, 10))
     df['current_time'] = current_time
