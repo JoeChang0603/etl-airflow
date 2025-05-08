@@ -54,7 +54,7 @@ def get_active_account_summary():
         ],
     ]
     cutoff_time = current_time - timedelta(minutes=5)
-    df[df["current_time"] >= cutoff_time]
+    df = df[df["current_time"] >= cutoff_time]
 
     df["total_usd_value"] = df["total_usd_value"].apply(lambda x: round(x, 10))
     df["transfer_adjustment"] = df["transfer_adjustment"].apply(lambda x: round(x, 10))
