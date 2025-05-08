@@ -24,6 +24,7 @@ portfolio = C_DATA.get_collection("portfolio")
 C_MART = MongoConnector("C_MART")
 master_portfolio_performance = C_MART.get_collection("master_portfolio_performance")
 
+current_time = datetime.utcnow().replace(second=0, microsecond=0)
 
 def get_active_account_summary():
     pipeline = [
@@ -54,6 +55,8 @@ def get_active_account_summary():
     ]
     df["total_usd_value"] = df["total_usd_value"].apply(lambda x: round(x, 10))
     df["transfer_adjustment"] = df["transfer_adjustment"].apply(lambda x: round(x, 10))
+    df['current_time'] = current_time
+    df['tw_time'] = (current_time + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
     df = (
         df.groupby(["master_portfolio", "current_time", "tw_time"])
         .agg({"total_usd_value": "sum", "transfer_adjustment": "sum"})
