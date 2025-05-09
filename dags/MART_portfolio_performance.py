@@ -22,32 +22,31 @@ portfolio = C_DATA.get_collection("portfolio")
 C_MART = MongoConnector("C_MART")
 portfolio_performance = C_MART.get_collection("portfolio_performance")
 
+current_time = datetime.utcnow().replace(second=0, microsecond=0)
 
 def get_active_account_summary(target_time=None):
     pipeline = [
-        # 先找出目前資料的最大 current_time
-        {"$group": {"_id": None, "max_time": {"$max": "$current_time"}}},
-        # 把最大時間存成變數（注意這邊需要用 $lookup 或 $facet 模擬 join，如果你想用純 pipeline，改用 $facet）
-        {"$project": {"max_time": 1}},
-        # 用 $lookup 搭配 $mergeObjects 模擬 join 原 collection（或用 $facet 模式更穩定）
+        {"$sort": {"current_time": -1}},
         {
-            "$lookup": {
-                "from": "account_summary_1_minute",  # 注意：這裡必須改成實際 collection 名
-                "pipeline": [
-                    {"$match": {"$expr": {"$eq": ["$current_time", "$$max_time"]}}}
-                ],
-                "let": {"max_time": "$max_time"},
-                "as": "latest_docs",
+            "$group": {
+                "_id": {
+                    "portfolio": "$portfolio"
+                },  # Grouping by portfolio. Change this field if grouping by another key.
+                "latest_doc": {"$first": "$$ROOT"},
             }
         },
-        {"$unwind": "$latest_docs"},
-        {"$replaceRoot": {"newRoot": "$latest_docs"}},
+        {"$replaceRoot": {"newRoot": "$latest_doc"}},
     ]
     account_summary_df = pd.DataFrame(list(account_summary.aggregate(pipeline)))
     portfolio_df = pd.DataFrame(list(portfolio.find({})))
     portfolio_df = portfolio_df[["portfolio", "strategy"]]
 
     df = pd.merge(portfolio_df, account_summary_df, on="portfolio", how="inner")
+
+    cutoff_time = current_time - timedelta(minutes=5)
+    df = df[df["current_time"] >= cutoff_time]
+    df['current_time'] = current_time
+    df['tw_time'] = (current_time + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
 
     return df
 
