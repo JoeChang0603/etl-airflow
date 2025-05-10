@@ -28,16 +28,23 @@ current_time = datetime.utcnow().replace(second=0, microsecond=0)
 
 def get_active_account_summary():
     pipeline = [
-        {"$sort": {"current_time": -1}},
-        {
-            "$group": {
-                "_id": {
-                    "portfolio": "$portfolio"
-                },  # Grouping by portfolio. Change this field if grouping by another key.
-                "latest_doc": {"$first": "$$ROOT"},
-            }
-        },
-        {"$replaceRoot": {"newRoot": "$latest_doc"}},
+        # ① 只留下最近 5 分鐘內的資料
+        {"$match": {"current_time": {"$gte": current_time- timedelta(minutes=5), "$lte": current_time}}},
+
+        # ② 標示 transfer_adjustment 是否為 0
+        {"$addFields": {
+            "non_zero": {"$cond": [{"$ne": ["$transfer_adjustment", 0]}, 1, 0]}
+        }},
+
+        # ③ 依 portfolio → non_zero(desc) → current_time(desc) 排序
+        {"$sort": {"portfolio": 1, "non_zero": -1, "current_time": -1}},
+
+        # ④ 每個 portfolio 取第一筆（最符合條件）
+        {"$group": {"_id": "$portfolio", "best": {"$first": "$$ROOT"}}},
+        {"$replaceRoot": {"newRoot": "$best"}},
+
+        # ⑤ 不再需要輔助欄位 non_zero
+        {"$project": {"non_zero": 0}},
     ]
     portfolio_df = pd.DataFrame(list(portfolio.find({})))
     account_summary_df = pd.DataFrame(list(account_summary.aggregate(pipeline)))
@@ -53,8 +60,6 @@ def get_active_account_summary():
             "transfer_adjustment",
         ],
     ]
-    cutoff_time = current_time - timedelta(minutes=5)
-    df = df[df["current_time"] >= cutoff_time]
 
     df["total_usd_value"] = df["total_usd_value"].apply(lambda x: round(x, 10))
     df["transfer_adjustment"] = df["transfer_adjustment"].apply(lambda x: round(x, 10))
