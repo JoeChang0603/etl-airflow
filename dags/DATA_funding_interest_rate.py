@@ -11,7 +11,7 @@ tz = pytz.timezone("Asia/Taipei")
 
 default_args = {
     "owner": "airflow",
-    "start_date": datetime(2025, 3, 4),
+    "start_date": datetime(2099, 1, 1),
     "depends_on_past": False,
     "retries": 1,
     "retry_delay": timedelta(seconds=1),

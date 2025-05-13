@@ -13,7 +13,7 @@ from plugins.alert.airflow_alert import AirflowAlert
 
 default_args = {
     "owner": "airflow",
-    "start_date": datetime(2025, 3, 4),
+    "start_date": datetime(2099, 1, 1),
     "depends_on_past": False,
     "retry_delay": timedelta(seconds=1),
     "on_failure_callback": AirflowAlert("slack").on_failure_callback,
