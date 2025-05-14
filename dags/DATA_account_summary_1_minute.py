@@ -5,8 +5,8 @@ from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python import PythonOperator
 from plugins.base.mongo import MongoConnector
-from plugins.exchange.bybit import BybitExchange
-from plugins.exchange.okx import OkxExchange
+from krex.bybit.client import Client as Bybit_Client
+from krex.okx.client import Client as Okx_Client
 from plugins.model.account_summary import AccountSummary, AssetBalance
 from plugins.utils.model_parser import model_parser
 from plugins.alert.airflow_alert import AirflowAlert
@@ -62,8 +62,26 @@ def set_transfer_adjustment(portfolio, account_summary_collection):
 
 
 def bybit_snapshot_account_summary(portfolio):
-    exchange = BybitExchange(portfolio)
-    account_data = exchange.get_balance()["list"][0]
+    client = Bybit_Client(api_key=portfolio["api_key"], api_secret=portfolio["api_secret"])
+
+    def __get_transfer_adjustment(interval):
+        """
+        Get the adjustment amount from the transfer history
+        If the amount is positive, it means the user has transferred money into the trading account
+        If the amount is negative, it means the user has transferred money out of the trading account
+        """
+        transactions = client.get_internal_transfer_records()['result']['list']
+        adjustment = 0
+        time_before = int((datetime.now() - timedelta(minutes=interval)).timestamp() * 1000)
+        for transaction in transactions:
+            if int(transaction["timestamp"]) > time_before:
+                if transaction["toAccountType"].lower() == "unified":
+                    adjustment -= float(transaction["amount"])
+                else:
+                    adjustment += float(transaction["amount"])
+        return adjustment
+    
+    account_data = client.get_wallet_balance()["result"]["list"][0]
     balances = {}
 
     for asset in account_data["coin"]:
@@ -85,7 +103,7 @@ def bybit_snapshot_account_summary(portfolio):
         exchange=portfolio["exchange"],
         total_usd_value=float(account_data["totalEquity"]),
         balances=balances,
-        transfer_adjustment=exchange.get_transfer_adjustment(SNAPSHOT_INTERVAL),
+        transfer_adjustment=__get_transfer_adjustment(SNAPSHOT_INTERVAL),
         current_time=current_time,
         tw_time=tw_time,
     )
@@ -95,12 +113,41 @@ def bybit_snapshot_account_summary(portfolio):
         "account_summary_1_minute",
         [("current_time", 1), ("portfolio", 1)],
     )
-    print(account_summary)
+
+    return account_summary
+
 
 
 def okx_snapshot_account_summary(portfolio):
-    exchange = OkxExchange(portfolio)
-    balance = exchange.get_balance()
+    client = Okx_Client(api_key=portfolio["api_key"], api_secret=portfolio["api_secret"], passphrase=portfolio["password"])
+    
+    def __get_transfer_adjustment(interval):
+        """
+        Get the adjustment amount from the transfer history
+        If the amount is positive, it means the user has transferred money into the trading account
+        If the amount is negative, it means the user has transferred money out of the trading account
+        """
+        params = {
+            "type" : "1",          # 1 = Transfer
+            "limit": str(100),
+        }        
+        transactions = client.get_account_bills(**params).get("data", [])
+        adjustment = 0
+        time_before = int(
+            (datetime.now() - timedelta(minutes=interval)).timestamp() * 1000
+        )
+
+        for transaction in transactions:
+            if int(transaction["ts"]) > time_before:
+                # transaction["to"] : {"6": "funding", "18": "trading"} 
+                if transaction["to"] == "18":   
+                    adjustment -= abs(float(transaction["balChg"]))
+                elif transaction["to"] == "6":
+                    adjustment += abs(float(transaction["balChg"]))
+        return adjustment
+    
+    
+    balance = client.get_account_balance()["data"][0]
 
     balances = {}
     for currency in balance["details"]:
@@ -114,12 +161,14 @@ def okx_snapshot_account_summary(portfolio):
             else 0,
         }
 
+    
+    
     account_summary = AccountSummary(
         portfolio=portfolio["portfolio"],
         exchange=portfolio["exchange"],
         total_usd_value=float(balance["totalEq"]),
         balances=balances,
-        transfer_adjustment=float(exchange.get_transfer_adjustment(SNAPSHOT_INTERVAL)),
+        transfer_adjustment=float(__get_transfer_adjustment(SNAPSHOT_INTERVAL)),
         current_time=current_time,
         tw_time=tw_time,
     )
@@ -129,6 +178,8 @@ def okx_snapshot_account_summary(portfolio):
         "account_summary_1_minute",
         [("current_time", 1), ("portfolio", 1)],
     )
+
+    return account_summary
 
 
 def portfolio_snapshot(**kwargs):
