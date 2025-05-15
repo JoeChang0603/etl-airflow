@@ -490,9 +490,9 @@ dependencies = [
     { name = "requests" },
     { name = "websockets" },
 ]
-sdist = { url = "https://kairosresearch.io/packages/krex-0.1.0.tar.gz", hash = "sha256:1140d1583fcd2aaa679404cd145abb4330f7351deb509d2e967a29fc99241136" }
+sdist = { url = "https://kairosresearch.io/packages/krex-0.1.0.tar.gz", hash = "sha256:bd95694fdadc694f7fefa0c82eccb3bb40abfe84a5947c4e1c1d36fa0391e2cf" }
 wheels = [
-    { url = "https://kairosresearch.io/packages/krex-0.1.0-py3-none-any.whl", hash = "sha256:8b3f3bc20414bb03ddcd14f1803ad3686dd723249870a7c17c95a10a4921c4af" },
+    { url = "https://kairosresearch.io/packages/krex-0.1.0-py3-none-any.whl", hash = "sha256:1586c83bc3d70df268c62f62dd561d820d18a726a611b405bb6a39f12eb6cadf" },
 ]
 
 [[package]]
