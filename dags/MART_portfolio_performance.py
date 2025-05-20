@@ -62,12 +62,12 @@ def get_latest_portfolio_performance(portfolio):
 
 def process_row(row):
     portfolio = row["portfolio"]
-    latest_perfomance = get_latest_portfolio_performance(portfolio)
     strategy = row["strategy"]
     total_usd_value = row["total_usd_value"]
     transfer_adjustment = row["transfer_adjustment"]
     net_value = total_usd_value + transfer_adjustment
     try:
+        latest_perfomance = get_latest_portfolio_performance(portfolio)
         latest_stats = latest_perfomance[
             latest_perfomance["portfolio"] == row["portfolio"]
         ]
