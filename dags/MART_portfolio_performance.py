@@ -12,7 +12,7 @@ default_args = {
     "depends_on_past": False,
     "retries": 1,
     "retry_delay": timedelta(seconds=1),
-    #'on_failure_callback': AirflowAlert('slack').on_failure_callback
+    'on_failure_callback': AirflowAlert('slack').on_failure_callback
 }
 
 C_DATA = MongoConnector("C_DATA")
