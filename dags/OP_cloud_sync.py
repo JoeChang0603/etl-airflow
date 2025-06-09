@@ -20,7 +20,7 @@ def dynamic_backup():
         pairs: list[dict[str, str]] = []
         for db in db_list:
             src = MongoConnector(db_name=db, is_cloud=False)
-            for coll in src.list_collection_names():
+            for coll in src.get_conn().list_collection_names():
                 pairs.append({"db": db, "coll": coll})
         return pairs
 
@@ -31,8 +31,8 @@ def dynamic_backup():
 
         src = MongoConnector(db_name=db, is_cloud=False)
         dst = MongoConnector(db_name=db, is_cloud=True)
-        src_coll = src[coll]
-        dst_coll = dst[coll]
+        src_coll = src.get_conn()[coll]
+        dst_coll = src.get_conn()[coll]
 
         var_key = f"mongo_backup_{db}_{coll}_last_ts"
         from airflow.models import Variable
