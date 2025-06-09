@@ -41,14 +41,14 @@ def dynamic_backup():
 
         ops, max_ts = [], last_dt
         cursor = src_coll.find(
-            {"updated_at": {"$gt": last_dt}},
+            {"current_time": {"$gt": last_dt}},
             batch_size=1000,
-        ).sort("updated_at", 1)
+        ).sort("current_time", 1)
 
         for doc in cursor:
             ops.append(ReplaceOne({"_id": doc["_id"]}, doc, upsert=True))
-            if doc["updated_at"] > max_ts:
-                max_ts = doc["updated_at"]
+            if doc["current_time"] > max_ts:
+                max_ts = doc["current_time"]
             if len(ops) >= 2000:
                 dst_coll.bulk_write(ops, ordered=False)
                 ops.clear()
