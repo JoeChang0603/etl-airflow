@@ -6,7 +6,8 @@ load_dotenv()
 
 class Env:
     # MongoDB
-    MONGO_URI = os.getenv("MONGO_URI")
+    LOCAL_MONGO_URI = os.getenv("LOCAL_MONGO_URI")
+    CLOUD_MONGO_URI = os.getenv("CLOUD_MONGO_URI")
 
     # Slack API
     SLACK_BOT_GHOST = os.getenv("SLACK_BOT_GHOST")

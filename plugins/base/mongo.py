@@ -4,9 +4,15 @@ import pandas as pd
 
 
 class MongoConnector:
-    def __init__(self, db_name: str):
-        self.client = MongoClient(Env.MONGO_URI)
-        self.db = self.client[db_name]
+    def __init__(
+            self, 
+            db_name: str= None,
+            is_cloud: bool = False
+        ):
+        MONGO_URI = Env.CLOUD_MONGO_URI if is_cloud else Env.LOCAL_MONGO_URI
+        self.client = MongoClient(MONGO_URI)
+        if db_name:
+            self.db = self.client[db_name]
 
     def get_conn(self):
         return self.db
