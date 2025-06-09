@@ -20,7 +20,8 @@ class Env:
     @classmethod
     def validate(cls):
         required_vars = {
-            "MONGO_URI": cls.MONGO_URI,
+            "LOCAL_MONGO_URI": cls.LOCAL_MONGO_URI,
+            "CLOUD_MONGO_URI": cls.CLOUD_MONGO_URI,
             "SLACK_BOT_GHOST": cls.SLACK_BOT_GHOST,
             "SLACK_CHANNEL_ALL_KAIROS": cls.SLACK_CHANNEL_ALL_KAIROS,
             "SLACK_CHANNEL_CRITICAL": cls.SLACK_CHANNEL_CRITICAL,
