@@ -37,21 +37,20 @@ def dynamic_backup():
         has_time = src_coll.count_documents({"current_time": {"$exists": True}}) > 0
 
         if not has_time:
+            # 覆盖式：先 drop
+            dst_coll.drop()
 
+            ops = []
             BATCH_SIZE = 1000
-            buffer = []
-            total = 0
             for doc in src_coll.find({}).batch_size(BATCH_SIZE):
-                buffer.append(doc)
-                if len(buffer) >= BATCH_SIZE:
-                    dst_coll.insert_many(buffer, ordered=False)
-                    total += len(buffer)
-                    buffer.clear()
-            if buffer:
-                dst_coll.insert_many(buffer, ordered=False)
-                total += len(buffer)
+                ops.append(ReplaceOne({"_id": doc["_id"]}, doc, upsert=True))
+                if len(ops) >= BATCH_SIZE:
+                    dst_coll.bulk_write(ops, ordered=False)
+                    ops.clear()
+            if ops:
+                dst_coll.bulk_write(ops, ordered=False)
 
-            return f"{db}.{coll} overwrite complete, {total} docs copied"
+            return f"{db}.{coll} overwrite-upsert complete"
 
         var_key = f"mongo_backup_{db}_{coll}_last_ts"
         from airflow.models import Variable
