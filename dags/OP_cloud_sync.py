@@ -79,7 +79,7 @@ def dynamic_backup():
         return f"{db}.{coll} synced up to {max_ts.isoformat()}"
 
 
-    db_list = ["C_DATA", "C_MART"]
+    db_list = ["C_DATA", "C_MART", "S_DATA"]
     pairs = build_pairs(db_list)
 
     _ = backup_one_collection.expand(
