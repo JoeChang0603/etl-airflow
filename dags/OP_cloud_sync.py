@@ -17,10 +17,10 @@ def dynamic_backup():
 
     @task
     def build_pairs(db_list: list[str]) -> list[dict[str, str]]:
-        src = MongoConnector(is_cloud=False)
         pairs: list[dict[str, str]] = []
         for db in db_list:
-            for coll in src[db].list_collection_names():
+            src = MongoConnector(db_name=db, is_cloud=False)
+            for coll in src.list_collection_names():
                 pairs.append({"db": db, "coll": coll})
         return pairs
 
