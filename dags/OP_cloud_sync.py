@@ -17,9 +17,6 @@ def dynamic_backup():
 
     @task
     def build_pairs(db_list: list[str]) -> list[dict[str, str]]:
-        """
-        把 db_list 展平成 [ {"db":"C_DATA","coll":"users"}, ... ] 这样的 pairs
-        """
         src = MongoConnector(is_cloud=False)
         pairs: list[dict[str, str]] = []
         for db in db_list:
@@ -29,14 +26,11 @@ def dynamic_backup():
 
     @task
     def backup_one_collection(pair: dict[str, str]) -> str:
-        """
-        完成单库单集合的增量 upsert 备份。
-        """
-        src = MongoConnector(is_cloud=False)
-        dst = MongoConnector(is_cloud=True)
-
         db = pair["db"]
         coll    = pair["coll"]
+
+        src = MongoConnector(db_name=db, is_cloud=False)
+        dst = MongoConnector(db_name=db, is_cloud=True)
         src_db = src[db]
         dst_db = dst[db]
         src_coll = src_db[coll]
