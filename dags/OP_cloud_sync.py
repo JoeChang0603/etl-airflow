@@ -32,7 +32,7 @@ def dynamic_backup():
         src = MongoConnector(db_name=db, is_cloud=False)
         dst = MongoConnector(db_name=db, is_cloud=True)
         src_coll = src.get_conn()[coll]
-        dst_coll = src.get_conn()[coll]
+        dst_coll = dst.get_conn()[coll]
 
         var_key = f"mongo_backup_{db}_{coll}_last_ts"
         from airflow.models import Variable
