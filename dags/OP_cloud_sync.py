@@ -34,15 +34,34 @@ def dynamic_backup():
         src_coll = src.get_conn()[coll]
         dst_coll = dst.get_conn()[coll]
 
+        has_time = src_coll.count_documents({"current_time": {"$exists": True}}) > 0
+
+        if not has_time:
+
+            BATCH_SIZE = 1000
+            buffer = []
+            total = 0
+            for doc in src_coll.find({}).batch_size(BATCH_SIZE):
+                buffer.append(doc)
+                if len(buffer) >= BATCH_SIZE:
+                    dst_coll.insert_many(buffer, ordered=False)
+                    total += len(buffer)
+                    buffer.clear()
+            if buffer:
+                dst_coll.insert_many(buffer, ordered=False)
+                total += len(buffer)
+
+            return f"{db}.{coll} overwrite complete, {total} docs copied"
+
         var_key = f"mongo_backup_{db}_{coll}_last_ts"
         from airflow.models import Variable
-        last_ts = Variable.get(var_key, default_var="1970-01-01T00:00:00")
+        last_ts = Variable.get(var_key, default_var="2025-01-01T00:00:00")
         last_dt = dt.fromisoformat(last_ts)
 
         ops, max_ts = [], last_dt
         cursor = src_coll.find(
             {"current_time": {"$gt": last_dt}},
-            batch_size=1000,
+            batch_size=2000,
         ).sort("current_time", 1)
 
         for doc in cursor:
@@ -61,10 +80,10 @@ def dynamic_backup():
 
 
     db_list = ["C_DATA", "C_MART"]
-    pair = build_pairs(db_list)
+    pairs = build_pairs(db_list)
 
     _ = backup_one_collection.expand(
-        pair=pair
+        pair=pairs
     )
 
 dag = dynamic_backup()
