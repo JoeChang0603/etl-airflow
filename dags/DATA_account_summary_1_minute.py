@@ -2,6 +2,7 @@ import traceback
 import pytz
 import pandas as pd
 import asyncio
+import logging
 from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python import PythonOperator
@@ -11,6 +12,8 @@ from krex.async_support.okx.client import Client as Okx_Client
 from plugins.model.account_summary import AccountSummary, AssetBalance
 from plugins.utils.model_parser import model_parser
 from plugins.alert.airflow_alert import AirflowAlert
+
+logger = logging.getLogger(__name__)
 
 default_args = {
     "owner": "airflow",
@@ -180,14 +183,18 @@ async def okx_snapshot_account_summary(portfolio):
         )
 
 async def async_snapshot_one(portfolio):
+    logger.info(f"🟢 Start snapshot for portfolio={portfolio['portfolio']} on exchange={portfolio['exchange']}")
     try:
         if portfolio["exchange"] == "okx":
             await okx_snapshot_account_summary(portfolio)
         elif portfolio["exchange"] == "bybit":
             await bybit_snapshot_account_summary(portfolio)
+        
+        logger.info(f"✅ Finished snapshot for portfolio={portfolio['portfolio']}")
 
     except Exception:
         traceback.print_exc()
+        logger.exception(f"❌ Snapshot failed for portfolio={portfolio['portfolio']}, fallback to last-minute merge")
 
         account_summary_collection = mongo.get_collection("account_summary_1_minute")
         query = {
@@ -207,11 +214,15 @@ async def async_snapshot_one(portfolio):
                 "tw_time": tw_time,
             }
 
-            await asyncio.to_thread(
-                mongo.merge_data, data, account_summary_collection
-            )
+            try:
+                await asyncio.to_thread(
+                    mongo.merge_data, data, account_summary_collection
+                )
+                logger.info(f"🔄 Merge last-minute data for portfolio={portfolio['portfolio']} succeeded")
+            except Exception:
+                logger.exception(f"⚠️ Merge last-minute data for portfolio={portfolio['portfolio']} failed")
         else:
-            print(f"Portfolio {portfolio['portfolio']} not found in the last minute snapshot.")
+            logger.warning(f"⚠️ No previous snapshot found for portfolio={portfolio['portfolio']}")
 
 async def async_portfolio_snapshot(**kwargs):
     # Merge snapshot
