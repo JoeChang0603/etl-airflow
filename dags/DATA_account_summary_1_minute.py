@@ -51,8 +51,12 @@ def set_transfer_adjustment(portfolio, account_summary_collection):
                 ),
             }
             account_summary_collection.insert_one(data)
-            print("Porfolio active transfer_adjustment has been changed!!!")
-            print(data)
+            logger.info(
+                    "✅ Active transfer_adjustment applied "
+                    "for portfolio=%s: %s",
+                    data["portfolio"],
+                    data["transfer_adjustment"],
+                )
         elif docs["current_time"][0] == max(latest_two_times):
             docs["transfer_adjustment"] = -docs["total_usd_value"][0]
             for idx, row in docs.iterrows():
@@ -61,8 +65,12 @@ def set_transfer_adjustment(portfolio, account_summary_collection):
                     "$set": {"transfer_adjustment": row["transfer_adjustment"]}
                 }
                 account_summary_collection.update_one(filter_query, update_value)
-            print("Porfolio inactive transfer_adjustment had been changed!!!")
-            print(docs)
+            logger.info(
+                        "✅ Inactive transfer_adjustment updated "
+                        "for portfolio=%s: %s",
+                        row["portfolio"],
+                        row["transfer_adjustment"],
+                )
 
 
 async def bybit_snapshot_account_summary(portfolio):
