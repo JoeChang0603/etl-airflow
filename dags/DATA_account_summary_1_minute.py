@@ -227,7 +227,6 @@ async def async_snapshot_one(portfolio):
 
         if doc:
             data = {
-                "_id": doc["_id"],
                 "portfolio": doc["portfolio"],
                 "exchange": doc["exchange"],
                 "total_usd_value": doc["total_usd_value"],
@@ -239,7 +238,7 @@ async def async_snapshot_one(portfolio):
 
             try:
                 await asyncio.to_thread(
-                    mongo.merge_data, data, account_summary_collection
+                    mongo.insert_data, data, account_summary_collection
                 )
                 logger.info(f"🔄 Merge last-minute data for portfolio={portfolio['portfolio']} succeeded")
             except Exception:
