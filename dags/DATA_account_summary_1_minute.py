@@ -50,12 +50,19 @@ def set_transfer_adjustment(portfolio, account_summary_collection):
                     "%Y-%m-%d %H:%M:%S"
                 ),
             }
-            account_summary_collection.insert_one(data)
-            logger.info(
-                    "✅ Active transfer_adjustment applied "
-                    "for portfolio=%s: %s",
+            try:
+                account_summary_collection.insert_one(data)
+                logger.info(
+                        "✅ Active transfer_adjustment applied "
+                        "for portfolio=%s: %s",
+                        data["portfolio"],
+                        data["transfer_adjustment"],
+                    )
+            except Exception:
+                logger.exception(
+                    "❌ Failed to insert active transfer_adjustment "
+                    "for portfolio=%s",
                     data["portfolio"],
-                    data["transfer_adjustment"],
                 )
         elif docs["current_time"][0] == max(latest_two_times):
             docs["transfer_adjustment"] = -docs["total_usd_value"][0]
@@ -64,13 +71,20 @@ def set_transfer_adjustment(portfolio, account_summary_collection):
                 update_value = {
                     "$set": {"transfer_adjustment": row["transfer_adjustment"]}
                 }
-                account_summary_collection.update_one(filter_query, update_value)
-            logger.info(
-                        "✅ Inactive transfer_adjustment updated "
-                        "for portfolio=%s: %s",
-                        row["portfolio"],
-                        row["transfer_adjustment"],
-                )
+                try :
+                    account_summary_collection.update_one(filter_query, update_value)
+                    logger.info(
+                                "✅ Inactive transfer_adjustment updated "
+                                "for portfolio=%s: %s",
+                                row["portfolio"],
+                                row["transfer_adjustment"],
+                        )
+                except Exception:
+                        logger.exception(
+                            "❌ Failed to update inactive transfer_adjustment "
+                            "for portfolio=%s",
+                            row["portfolio"],
+                        )
 
 
 async def bybit_snapshot_account_summary(portfolio):
@@ -213,6 +227,7 @@ async def async_snapshot_one(portfolio):
 
         if doc:
             data = {
+                "_id": doc["_id"],
                 "portfolio": doc["portfolio"],
                 "exchange": doc["exchange"],
                 "total_usd_value": doc["total_usd_value"],
