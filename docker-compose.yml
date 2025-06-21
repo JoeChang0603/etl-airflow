@@ -14,17 +14,22 @@ x-airflow-common:
     AIRFLOW__CELERY__BROKER_URL: redis://:@localhost:6379/0
     AIRFLOW__CORE__FERNET_KEY: ''
     AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'true'
+    AIRFLOW__CORE__MAX_ACTIVE_RUNS_PER_DAG: 2       # 每個 DAG 最多允許兩個 run 同時執行
+    AIRFLOW__CORE__DAG_CONCURRENCY: 12              # 每個 DAG 最多允許 12 個 task 同時執行（跨 run）
+    AIRFLOW__CORE__PARALLELISM: 24                  # Scheduler 最多同時發送 24 個 task instance
     AIRFLOW__API__AUTH_BACKENDS: 'airflow.api.auth.backend.basic_auth'
     AIRFLOW__STATSD__ON: 'true'
     AIRFLOW__STATSD__host: statsd-exporter
     AIRFLOW__STATSD__port: 9125
     AIRFLOW__STATSD__prefix: airflow
+    AIRFLOW__WEBSERVER__WORKERS: 2
+    AIRFLOW__WEBSERVER__WORKER_REFRESH_BATCH_SIZE: 1
     AIRFLOW__SCHEDULER__SCHEDULER_HEARTBEAT_SEC: 5
+    AIRFLOW__SCHEDULER__MAX_TIS_PER_QUERY: 50
     AIRFLOW__LOGGING__REMOTE_LOGGING: 'False'
     AIRFLOW__LOGGING__LOG_FETCH_TIMEOUT_SEC: 10
     AIRFLOW__LOGGING__LOG_FETCH_RETRIES: 5
     
-
     # _PIP_ADDITIONAL_REQUIREMENTS: ${_PIP_ADDITIONAL_REQUIREMENTS:-}
   volumes:
     - ./dags:/opt/airflow/dags
@@ -101,13 +106,10 @@ services:
   airflow-worker:
     <<: *airflow-common
     command: >
-      celery worker
-    # command: >
-    #   airflow celery worker
-    #   --concurrency=2
-    #   --max-tasks-per-child=50
-    #   --max-memory-per-child=1000000
-    #   --autoscale=4,1
+      airflow celery worker
+      --concurrency=8
+      --max-tasks-per-child=50
+      --max-memory-per-child=300000
     healthcheck:
       test:
         - "CMD-SHELL"
@@ -120,13 +122,10 @@ services:
   airflow-worker-2:
     <<: *airflow-common
     command: >
-      celery worker
-    # command: >
-    #   airflow celery worker
-    #   --concurrency=2
-    #   --max-tasks-per-child=50
-    #   --max-memory-per-child=1000000
-    #   --autoscale=4,1
+      airflow celery worker
+      --concurrency=8
+      --max-tasks-per-child=50
+      --max-memory-per-child=300000
     healthcheck:
       test:
         - "CMD-SHELL"
@@ -139,13 +138,10 @@ services:
   airflow-worker-3:
     <<: *airflow-common
     command: >
-      celery worker
-    # command: >
-    #   airflow celery worker
-    #   --concurrency=2
-    #   --max-tasks-per-child=50
-    #   --max-memory-per-child=1000000
-    #   --autoscale=4,1
+      airflow celery worker
+      --concurrency=8
+      --max-tasks-per-child=50
+      --max-memory-per-child=300000
     healthcheck:
       test:
         - "CMD-SHELL"
