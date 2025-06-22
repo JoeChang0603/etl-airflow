@@ -170,7 +170,6 @@ def _fallback_insert(collection, portfolio, current_time_obj, tw_time_str):
 @task
 def set_transfer_adjustment_task(portfolio: dict, current_time: dict):
     from datetime import datetime
-    import pandas as pd
 
     ct = datetime.fromisoformat(current_time["utc"])
     prev_ct = ct - timedelta(minutes=1)
@@ -181,33 +180,36 @@ def set_transfer_adjustment_task(portfolio: dict, current_time: dict):
         "portfolio": portfolio["portfolio"],
         "current_time": {"$in": latest_two_times}
     })
-    docs = pd.DataFrame(list(cursor))
+    docs = list(cursor)
 
-    if len(docs) == 1 and docs["total_usd_value"][0] != 0:
-        if docs["current_time"][0] == min(latest_two_times):
+    if len(docs) == 1 and docs[0]["total_usd_value"] != 0:
+        doc = docs[0]
+        if doc["current_time"] == min(latest_two_times):
             data = {
-                "portfolio": docs["portfolio"][0],
-                "exchange": docs["exchange"][0],
+                "portfolio": doc["portfolio"],
+                "exchange": doc["exchange"],
                 "total_usd_value": 0,
-                "balances": docs["balances"][0],
-                "transfer_adjustment": float(docs["total_usd_value"][0]),
+                "balances": doc["balances"],
+                "transfer_adjustment": float(doc["total_usd_value"]),
                 "current_time": max(latest_two_times),
                 "tw_time": (max(latest_two_times) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S"),
             }
             collection.insert_one(data)
             logger.info(f"✅ Inserted active transfer_adjustment for {data['portfolio']}")
-            return {"data": data.pop("_id", None) , "status": "success"}
+            data.pop("_id", None)
+            return {"data": data, "status": "success"}
 
-        elif docs["current_time"][0] == max(latest_two_times):
-            docs["transfer_adjustment"] = -docs["total_usd_value"][0]
-            for _, row in docs.iterrows():
-                collection.update_one(
-                    {"_id": row["_id"]},
-                    {"$set": {"transfer_adjustment": row["transfer_adjustment"]}},
-                )
-                logger.info(f"✅ Updated inactive transfer_adjustment for {row['portfolio']}")
-                return {"data": docs.pop("_id", None) , "status": "success"}
-
+        elif doc["current_time"] == max(latest_two_times):
+            transfer_adjustment = -doc["total_usd_value"]
+            collection.update_one(
+                {"_id": doc["_id"]},
+                {"$set": {"transfer_adjustment": transfer_adjustment}},
+            )
+            logger.info(f"✅ Updated inactive transfer_adjustment for {doc['portfolio']}")
+            data = dict(doc)
+            data["transfer_adjustment"] = transfer_adjustment
+            data.pop("_id", None)
+            return {"data": data, "status": "success"}
 @task
 def build_snapshot_params(portfolios, current_time):
     return [
