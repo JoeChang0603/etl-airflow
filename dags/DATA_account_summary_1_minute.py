@@ -30,8 +30,7 @@ def get_active_portfolios() -> list[dict]:
 
 @task(
     execution_timeout=timedelta(seconds=30), 
-    pool='critical_pool',
-    task_concurrency=5 
+    pool='snapshot_pool'
 )
 def snapshot_one_sync(portfolio: dict, current_time: dict):
 
@@ -172,8 +171,7 @@ def _fallback_insert(collection, portfolio, current_time_obj, tw_time_str):
         return {"portfolio": portfolio["portfolio"], "status": "fallback_failed"}
 
 @task(
-    pool='critical_pool',
-    task_concurrency=5 
+    pool='snapshot_pool'
 )
 def set_transfer_adjustment_task(portfolio: dict, current_time: dict):
     from datetime import datetime

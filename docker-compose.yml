@@ -175,7 +175,8 @@ services:
     command: >
       bash -c "
         airflow db upgrade &&
-        airflow pools set critical_pool 64 'Critical DAGs run here' &&
+        airflow pools set critical_pool 59 'Critical DAGs run here' &&
+        airflow pools set snapshot_pool 5 'Exchange Sanpshot run here' &&
         airflow pools set default_pool 64 'Default pool for all other DAGs'
       "
   
