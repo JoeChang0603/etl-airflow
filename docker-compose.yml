@@ -101,10 +101,13 @@ services:
   airflow-worker:
     <<: *airflow-common
     command: >
-      airflow celery worker
-      --concurrency=11
-      --max-tasks-per-child=50
-      --max-memory-per-child=400000
+      celery worker
+    # command: >
+    #   airflow celery worker
+    #   --concurrency=2
+    #   --max-tasks-per-child=50
+    #   --max-memory-per-child=1000000
+    #   --autoscale=4,1
     healthcheck:
       test:
         - "CMD-SHELL"
@@ -117,10 +120,13 @@ services:
   airflow-worker-2:
     <<: *airflow-common
     command: >
-      airflow celery worker
-      --concurrency=11
-      --max-tasks-per-child=50
-      --max-memory-per-child=400000
+      celery worker
+    # command: >
+    #   airflow celery worker
+    #   --concurrency=2
+    #   --max-tasks-per-child=50
+    #   --max-memory-per-child=1000000
+    #   --autoscale=4,1
     healthcheck:
       test:
         - "CMD-SHELL"
@@ -133,10 +139,13 @@ services:
   airflow-worker-3:
     <<: *airflow-common
     command: >
-      airflow celery worker
-      --concurrency=11
-      --max-tasks-per-child=50
-      --max-memory-per-child=400000
+      celery worker
+    # command: >
+    #   airflow celery worker
+    #   --concurrency=2
+    #   --max-tasks-per-child=50
+    #   --max-memory-per-child=1000000
+    #   --autoscale=4,1
     healthcheck:
       test:
         - "CMD-SHELL"
