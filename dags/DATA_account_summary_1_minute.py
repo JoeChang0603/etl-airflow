@@ -28,7 +28,11 @@ def get_active_portfolios() -> list[dict]:
         p.pop("_id", None)  # Remove ObjectId for XCom Transfer
     return portfolios
 
-@task(execution_timeout=timedelta(seconds=30), pool='critical_pool')
+@task(
+    execution_timeout=timedelta(seconds=30), 
+    pool='critical_pool',
+    task_concurrency=5 
+)
 def snapshot_one_sync(portfolio: dict, current_time: dict):
 
     current_time_obj = datetime.fromisoformat(current_time["utc"])
@@ -68,7 +72,7 @@ def snapshot_one_sync(portfolio: dict, current_time: dict):
                         else:
                             adjustment += float(tx["amount"])
             
-            except Exception as e:
+            except Exception:
                 logger.exception("❌ Failed to fetch or parse internal transfer records")
                 adjustment = 0  # fallback to 0
 
@@ -138,7 +142,7 @@ def snapshot_one_sync(portfolio: dict, current_time: dict):
         logger.warning(f"⏰ Timeout: snapshot task for portfolio={portfolio['portfolio']}")
         _fallback_insert(collection, portfolio, current_time_obj, tw_time_str)
         return {"portfolio": portfolio["portfolio"], "status": "timeout_fallback"}
-    except Exception as e:
+    except Exception:
         logger.exception(f"❌ Snapshot failed for {portfolio['portfolio']} – fallback to last-minute")
         _fallback_insert(collection, portfolio, current_time_obj, tw_time_str)
         return {"portfolio": portfolio["portfolio"], "status": "timeout_fallback"}
@@ -167,7 +171,10 @@ def _fallback_insert(collection, portfolio, current_time_obj, tw_time_str):
         logger.exception(f"❌ Fallback insert failed for portfolio={portfolio['portfolio']}: {fe}")
         return {"portfolio": portfolio["portfolio"], "status": "fallback_failed"}
 
-@task(pool='critical_pool')
+@task(
+    pool='critical_pool',
+    task_concurrency=5 
+)
 def set_transfer_adjustment_task(portfolio: dict, current_time: dict):
     from datetime import datetime
 
