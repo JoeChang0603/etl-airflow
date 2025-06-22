@@ -172,7 +172,13 @@ services:
 
   airflow-init:
     <<: *airflow-common
-    command: version
+    command: >
+      bash -c "
+        airflow db upgrade &&
+        airflow pools set critical_pool 64 'Critical DAGs run here' &&
+        airflow pools set default_pool 64 'Default pool for all other DAGs'
+      "
+  
     environment:
       <<: *airflow-common-env
       _AIRFLOW_DB_MIGRATE: 'true'

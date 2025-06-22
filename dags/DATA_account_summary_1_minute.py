@@ -15,20 +15,20 @@ logger = logging.getLogger(__name__)
 tz = pytz.timezone("Asia/Taipei")
 mongo = MongoConnector("C_DATA")
 
-@task
+@task(pool='critical_pool')
 def get_current_time():
     now_utc = datetime.utcnow().replace(second=0, microsecond=0)
     now_tw = datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
     return {"utc": now_utc.isoformat(), "tw": now_tw}  #Isoformat for XCom Transfer
 
-@task
+@task(pool='critical_pool')
 def get_active_portfolios() -> list[dict]:
     portfolios = list(mongo.get_collection("portfolio").find({"status": "active"}))
     for p in portfolios:
         p.pop("_id", None)  # Remove ObjectId for XCom Transfer
     return portfolios
 
-@task(execution_timeout=timedelta(seconds=30))
+@task(execution_timeout=timedelta(seconds=30), pool='critical_pool')
 def snapshot_one_sync(portfolio: dict, current_time: dict):
 
     current_time_obj = datetime.fromisoformat(current_time["utc"])
@@ -167,7 +167,7 @@ def _fallback_insert(collection, portfolio, current_time_obj, tw_time_str):
         logger.exception(f"❌ Fallback insert failed for portfolio={portfolio['portfolio']}: {fe}")
         return {"portfolio": portfolio["portfolio"], "status": "fallback_failed"}
 
-@task
+@task(pool='critical_pool')
 def set_transfer_adjustment_task(portfolio: dict, current_time: dict):
     from datetime import datetime
 
@@ -210,7 +210,7 @@ def set_transfer_adjustment_task(portfolio: dict, current_time: dict):
             data["transfer_adjustment"] = transfer_adjustment
             data.pop("_id", None)
             return {"data": data, "status": "success"}
-@task
+@task(pool='critical_pool')
 def build_snapshot_params(portfolios, current_time):
     return [
         {
