@@ -196,7 +196,7 @@ def set_transfer_adjustment_task(portfolio: dict, current_time: dict):
             }
             collection.insert_one(data)
             logger.info(f"✅ Inserted active transfer_adjustment for {data['portfolio']}")
-            return {"data": data, "status": "success"}
+            return {"data": data.pop("_id", None) , "status": "success"}
 
         elif docs["current_time"][0] == max(latest_two_times):
             docs["transfer_adjustment"] = -docs["total_usd_value"][0]
