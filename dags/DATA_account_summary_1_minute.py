@@ -148,7 +148,7 @@ async def bybit_snapshot_account_summary(portfolio):
         )
 
 async def binance_snapshot_account_summary(portfolio):
-    async with Binance_Client(api_key=portfolio["api_key"], api_secret=portfolio["api_secret"], passphrase=portfolio["password"], preload_product_table=False) as client:
+    async with Binance_Client(api_key=portfolio["api_key"], api_secret=portfolio["api_secret"], preload_product_table=False) as client:
         async def __get_all_prices():
             url = "https://api.binance.com/api/v3/ticker/price"
             async with aiohttp.ClientSession() as session:
@@ -217,7 +217,7 @@ async def binance_snapshot_account_summary(portfolio):
         )
 
 async def okx_snapshot_account_summary(portfolio):
-    async with Okx_Client(api_key=portfolio["api_key"], api_secret=portfolio["api_secret"], preload_product_table=False) as client:
+    async with Okx_Client(api_key=portfolio["api_key"], api_secret=portfolio["api_secret"], passphrase=portfolio["password"], preload_product_table=False) as client:
         
         async def __get_transfer_adjustment(interval):
             """
