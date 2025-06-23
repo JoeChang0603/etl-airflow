@@ -1,259 +1,359 @@
-from airflow.decorators import dag, task
-from airflow.exceptions import AirflowTaskTimeout
+import traceback
+import pytz
+import pandas as pd
+import asyncio
+import logging
+import aiohttp
 from datetime import datetime, timedelta
+from airflow import DAG
+from airflow.operators.python import PythonOperator
 from plugins.base.mongo import MongoConnector
-from plugins.alert.airflow_alert import AirflowAlert
+from krex.async_support.bybit.client import Client as Bybit_Client
+from krex.async_support.okx.client import Client as Okx_Client
+from krex.async_support.binance.client import Client as Binance_Client
 from plugins.model.account_summary import AccountSummary, AssetBalance
 from plugins.utils.model_parser import model_parser
-from krex.bybit.client import Client as Bybit_Client
-from krex.okx.client import Client as Okx_Client
-
-import logging
-import pytz
+from plugins.alert.airflow_alert import AirflowAlert
 
 logger = logging.getLogger(__name__)
-tz = pytz.timezone("Asia/Taipei")
+
+default_args = {
+    "owner": "airflow",
+    "start_date": datetime(2025, 1, 1),
+    "depends_on_past": False,
+    "retry_delay": timedelta(seconds=1),
+    "on_failure_callback": AirflowAlert("slack").on_failure_callback,
+}
+
 mongo = MongoConnector("C_DATA")
-
-@task(pool='critical_pool')
-def get_current_time():
-    now_utc = datetime.utcnow().replace(second=0, microsecond=0)
-    now_tw = datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
-    return {"utc": now_utc.isoformat(), "tw": now_tw}  #Isoformat for XCom Transfer
-
-@task(pool='critical_pool')
-def get_active_portfolios() -> list[dict]:
-    portfolios = list(mongo.get_collection("portfolio").find({"status": "active"}))
-    for p in portfolios:
-        p.pop("_id", None)  # Remove ObjectId for XCom Transfer
-    return portfolios
-
-@task(
-    execution_timeout=timedelta(seconds=30), 
-    pool='snapshot_pool'
+tz = pytz.timezone("Asia/Taipei")
+current_time = datetime.utcnow().replace(second=0, microsecond=0)
+tw_time = (
+    datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
 )
-def snapshot_one_sync(portfolio: dict, current_time: dict):
+SNAPSHOT_INTERVAL = 1
 
-    current_time_obj = datetime.fromisoformat(current_time["utc"])
-    tw_time_str = current_time["tw"]
-    SNAPSHOT_INTERVAL = 1
-    collection = mongo.get_collection("account_summary_1_minute")
 
-    try:
-        if portfolio["exchange"] == "bybit":
-            client = Bybit_Client(
-                api_key=portfolio["api_key"],
-                api_secret=portfolio["api_secret"],
-                preload_product_table=False,
-            )
-            wallet_data = client.get_wallet_balance()
-            account_data = wallet_data["result"]["list"][0]
+def set_transfer_adjustment(portfolio, account_summary_collection):
+    latest_two_times = [current_time,current_time - timedelta(minutes=1)]
+    query = {"portfolio": portfolio, "current_time": {"$in": latest_two_times}}
+    docs = pd.DataFrame(list(account_summary_collection.find(query)))
 
-            balances = {
-                a["coin"]: model_parser(AssetBalance(
-                    total=a["walletBalance"],
-                    available=float(a["equity"]),
-                    notional=float(a["usdValue"]),
-                    liability=float(a["cumRealisedPnl"]),
-                    interest=float(a["accruedInterest"]) if a["accruedInterest"] != "" else 0,
-                )) for a in account_data["coin"]
+    if len(docs) == 1 and docs["total_usd_value"][0] != 0:
+        if docs["current_time"][0] == min(latest_two_times):
+            data = {
+                "portfolio": docs["portfolio"][0],
+                "exchange": docs["exchange"][0],
+                "total_usd_value": 0,
+                "balances": docs["balances"][0],
+                "transfer_adjustment": float(docs["total_usd_value"][0]),
+                "current_time": max(latest_two_times),
+                "tw_time": (max(latest_two_times) + timedelta(hours=8)).strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                ),
             }
-
-            adjustment = 0
-            try:   # Bybit API need more authentication to get the internal transfer records
-                txs = client.get_internal_transfer_records()["result"]["list"]
-                ts_threshold = int((datetime.utcnow() - timedelta(minutes=SNAPSHOT_INTERVAL)).timestamp() * 1000)
-            
-                for tx in txs:
-                    if int(tx["timestamp"]) > ts_threshold:
-                        if tx["toAccountType"].lower() == "unified":
-                            adjustment -= float(tx["amount"])
-                        else:
-                            adjustment += float(tx["amount"])
-            
+            try:
+                account_summary_collection.insert_one(data)
+                logger.info(
+                        "✅ Active transfer_adjustment applied "
+                        "for portfolio=%s: %s",
+                        data["portfolio"],
+                        data["transfer_adjustment"],
+                    )
             except Exception:
-                logger.exception("❌ Failed to fetch or parse internal transfer records")
-                adjustment = 0  # fallback to 0
-
-            summary = AccountSummary(
-                portfolio=portfolio["portfolio"],
-                exchange="bybit",
-                total_usd_value=float(account_data["totalEquity"]),
-                balances=balances,
-                transfer_adjustment=adjustment,
-                current_time=current_time_obj,
-                tw_time=tw_time_str,
-            )
-
-        elif portfolio["exchange"] == "okx":
-            client = Okx_Client(
-                api_key=portfolio["api_key"],
-                api_secret=portfolio["api_secret"],
-                passphrase=portfolio["password"],
-                preload_product_table=False,
-            )
-            balance = client.get_account_balance()["data"][0]
-
-            balances = {
-                i["ccy"]: {
-                    "total": float(i["eq"]) if i["eq"] else 0,
-                    "available": float(i["availEq"]) if i["availEq"] else 0,
-                    "notional": float(i["eqUsd"]) if i["eqUsd"] else 0,
-                    "liability": float(i["liab"]) if i["liab"] else 0,
-                    "interest": float(i["interest"]) if i["interest"] else 0,
+                logger.exception(
+                    "❌ Failed to insert active transfer_adjustment "
+                    "for portfolio=%s",
+                    data["portfolio"],
+                )
+        elif docs["current_time"][0] == max(latest_two_times):
+            docs["transfer_adjustment"] = -docs["total_usd_value"][0]
+            for idx, row in docs.iterrows():
+                filter_query = {"_id": row["_id"]}
+                update_value = {
+                    "$set": {"transfer_adjustment": row["transfer_adjustment"]}
                 }
-                for i in balance["details"]
-            }
+                try :
+                    account_summary_collection.update_one(filter_query, update_value)
+                    logger.info(
+                                "✅ Inactive transfer_adjustment updated "
+                                "for portfolio=%s: %s",
+                                row["portfolio"],
+                                row["transfer_adjustment"],
+                        )
+                except Exception:
+                        logger.exception(
+                            "❌ Failed to update inactive transfer_adjustment "
+                            "for portfolio=%s",
+                            row["portfolio"],
+                        )
 
-            adjustment = 0
-            txs = client.get_account_bills(type="1", limit="100").get("data", [])
-            ts_threshold = int((datetime.utcnow() - timedelta(minutes=SNAPSHOT_INTERVAL)).timestamp() * 1000)
-            for tx in txs:
-                if int(tx["ts"]) > ts_threshold:
-                    if tx["to"] == "18":
-                        adjustment -= abs(float(tx["balChg"]))
-                    elif tx["to"] == "6":
-                        adjustment += abs(float(tx["balChg"]))
 
-            summary = AccountSummary(
-                portfolio=portfolio["portfolio"],
-                exchange="okx",
-                total_usd_value=float(balance["totalEq"]),
-                balances=balances,
-                transfer_adjustment=adjustment,
-                current_time=current_time_obj,
-                tw_time=tw_time_str,
+async def bybit_snapshot_account_summary(portfolio):
+    async with Bybit_Client(api_key=portfolio["api_key"], api_secret=portfolio["api_secret"], preload_product_table=False) as client:
+
+        async def __get_transfer_adjustment(interval):
+            """
+            Get the adjustment amount from the transfer history
+            If the amount is positive, it means the user has transferred money into the trading account
+            If the amount is negative, it means the user has transferred money out of the trading account
+            """
+            try:
+                transactions = (await client.get_internal_transfer_records())["result"]["list"]
+                adjustment = 0
+                time_before = int((datetime.now() - timedelta(minutes=interval)).timestamp() * 1000)
+                for transaction in transactions:
+                    if int(transaction["timestamp"]) > time_before:
+                        if transaction["toAccountType"].lower() == "unified":
+                            adjustment -= float(transaction["amount"])
+                        else:
+                            adjustment += float(transaction["amount"])
+            except Exception:
+                traceback.print_exc()
+                return 0
+            return adjustment
+        
+        wallet_data = await client.get_wallet_balance()
+        account_data = wallet_data["result"]["list"][0]
+        balances = {}
+
+        for asset in account_data["coin"]:
+            tmp = model_parser(
+                AssetBalance(
+                    total=asset["walletBalance"],
+                    available=float(asset["equity"]),
+                    notional=float(asset["usdValue"]),
+                    liability=float(asset["cumRealisedPnl"]),
+                    interest=float(asset["accruedInterest"])
+                    if asset["accruedInterest"] != ""
+                    else 0.0,
+                )
             )
+            balances[asset["coin"]] = tmp
 
-        else:
-            logger.warning(f"❌ Unknown exchange: {portfolio['exchange']}")
-            return
-
-        mongo.merge_data(
-            model_parser(summary),
-            "account_summary_1_minute",
-            ["current_time", "portfolio"],
+        account_summary = AccountSummary(
+            portfolio=portfolio["portfolio"],
+            exchange=portfolio["exchange"],
+            total_usd_value=float(account_data["totalEquity"]),
+            balances=balances,
+            transfer_adjustment=await __get_transfer_adjustment(SNAPSHOT_INTERVAL),
+            current_time=current_time,
+            tw_time=tw_time,
         )
-        logger.info(f"✅ Snapshot success: {portfolio['portfolio']}")
-        return {"data": model_parser(summary), "status": "success"}
 
-    except AirflowTaskTimeout:
-        logger.warning(f"⏰ Timeout: snapshot task for portfolio={portfolio['portfolio']}")
-        _fallback_insert(collection, portfolio, current_time_obj, tw_time_str)
-        return {"portfolio": portfolio["portfolio"], "status": "timeout_fallback"}
-    except Exception:
-        logger.exception(f"❌ Snapshot failed for {portfolio['portfolio']} – fallback to last-minute")
-        _fallback_insert(collection, portfolio, current_time_obj, tw_time_str)
-        return {"portfolio": portfolio["portfolio"], "status": "timeout_fallback"}
+        mongo.insert_data(
+            model_parser(account_summary),
+            "account_summary_1_minute",
+            [("current_time", 1), ("portfolio", 1)],
+        )
 
-def _fallback_insert(collection, portfolio, current_time_obj, tw_time_str):
-    try:
-        fallback_doc = collection.find_one({
-            "portfolio": portfolio["portfolio"],
-            "current_time": current_time_obj - timedelta(minutes=1)
-        })
-        if fallback_doc:
-            fallback_doc.pop("_id", None)
-            fallback_doc["current_time"] = current_time_obj
-            fallback_doc["tw_time"] = tw_time_str
-            mongo.merge_data(
-                fallback_doc,
-                "account_summary_1_minute",
-                ["current_time", "portfolio"]
+async def binance_snapshot_account_summary(portfolio):
+    async with Binance_Client(api_key=portfolio["api_key"], api_secret=portfolio["api_secret"], passphrase=portfolio["password"], preload_product_table=False) as client:
+        async def __get_all_prices():
+            url = "https://api.binance.com/api/v3/ticker/price"
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url) as resp:
+                    resp.raise_for_status()
+                    data = await resp.json()
+                    return {p["symbol"]: float(p["price"]) for p in data}
+
+        async def __calculate_usd_value(balances, price_map):
+            total_usd = 0
+            results = []
+
+            for b in balances:
+                asset = b["asset"]
+                amount = float(b["free"]) + float(b["locked"])
+                if amount == 0:
+                    continue
+                if asset in ["USDT", "BUSD", "USDC"]:
+                    price = 1.0
+                else:
+                    # 優先找 USDT 對，找不到就跳過
+                    pair = asset + "USDT"
+                    price = price_map.get(pair)
+                    if price is None:
+                        continue
+                usd_value = amount * price
+                total_usd += usd_value
+                results.append({
+                    "asset": asset,
+                    "amount": round(amount, 6),
+                    "price": round(price, 4),
+                    "usd_value": round(usd_value, 2)
+                })
+
+            return total_usd, results
+    
+        balance = (await client.get_account_balance(market_type="spot")).get("balances", [])
+        price_map = await __get_all_prices()
+        total_usd, results = await __calculate_usd_value(balance, price_map)
+
+        balances = {
+            item["asset"]: {
+                "total": item["amount"],
+                "available": item["amount"],  # 沒有額外 info，預設全部可用
+                "notional": item["usd_value"],
+                "liability": 0.0,
+                "interest": 0.0
+            }
+            for item in results
+        }
+        
+        account_summary = AccountSummary(
+            portfolio=portfolio["portfolio"],
+            exchange=portfolio["exchange"],
+            total_usd_value= total_usd,
+            balances=balances,
+            transfer_adjustment=0, # 先設為 0 帶krex補上fucction後更新
+            current_time=current_time,
+            tw_time=tw_time,
+        )
+
+        mongo.insert_data(
+            model_parser(account_summary),
+            "account_summary_1_minute",
+            [("current_time", 1), ("portfolio", 1)],
+        )
+
+async def okx_snapshot_account_summary(portfolio):
+    async with Okx_Client(api_key=portfolio["api_key"], api_secret=portfolio["api_secret"], preload_product_table=False) as client:
+        
+        async def __get_transfer_adjustment(interval):
+            """
+            Get the adjustment amount from the transfer history
+            If the amount is positive, it means the user has transferred money into the trading account
+            If the amount is negative, it means the user has transferred money out of the trading account
+            """
+            params = {
+                "type" : "1",          # 1 = Transfer
+                "limit": str(100),
+            }        
+            transactions = (await client.get_account_bills(**params)).get("data", [])
+            adjustment = 0
+            time_before = int(
+                (datetime.now() - timedelta(minutes=interval)).timestamp() * 1000
             )
-            logger.info(f"🔁 Fallback inserted for portfolio={portfolio['portfolio']}")
-            return {"data": fallback_doc, "status": "fallback_success"}
-        else:
-            logger.warning(f"⚠️ No fallback data found for portfolio={portfolio['portfolio']}")
-            return {"portfolio": portfolio["portfolio"], "status": "fallback_not_found"}
-    except Exception as fe:
-        logger.exception(f"❌ Fallback insert failed for portfolio={portfolio['portfolio']}: {fe}")
-        return {"portfolio": portfolio["portfolio"], "status": "fallback_failed"}
 
-@task(
-    pool='snapshot_pool'
-)
-def set_transfer_adjustment_task(portfolio: dict, current_time: dict):
-    from datetime import datetime
+            for transaction in transactions:
+                if int(transaction["ts"]) > time_before:
+                    # transaction["to"] : {"6": "funding", "18": "trading"} 
+                    if transaction["to"] == "18":   
+                        adjustment -= abs(float(transaction["balChg"]))
+                    elif transaction["to"] == "6":
+                        adjustment += abs(float(transaction["balChg"]))
+            return adjustment
+        
+        
+        balance = (await client.get_account_balance())["data"][0]
 
-    ct = datetime.fromisoformat(current_time["utc"])
-    prev_ct = ct - timedelta(minutes=1)
-    latest_two_times = [ct, prev_ct]
+        balances = {}
+        for currency in balance["details"]:
+            balances[currency["ccy"]] = {
+                "total": float(currency["eq"]) if currency["eq"] != "" else 0,
+                "available": float(currency["availEq"]) if currency["availEq"] != "" else 0,
+                "notional": float(currency["eqUsd"]) if currency["eqUsd"] != "" else 0,
+                "liability": float(currency["liab"]) if currency["liab"] != "" else 0,
+                "interest": float(currency["interest"])
+                if currency["interest"] != ""
+                else 0,
+            }
+        
+        account_summary = AccountSummary(
+            portfolio=portfolio["portfolio"],
+            exchange=portfolio["exchange"],
+            total_usd_value=float(balance["totalEq"]),
+            balances=balances,
+            transfer_adjustment=float(await __get_transfer_adjustment(SNAPSHOT_INTERVAL)),
+            current_time=current_time,
+            tw_time=tw_time,
+        )
 
-    collection = mongo.get_collection("account_summary_1_minute")
-    cursor = collection.find({
-        "portfolio": portfolio["portfolio"],
-        "current_time": {"$in": latest_two_times}
-    })
-    docs = list(cursor)
+        mongo.insert_data(
+            model_parser(account_summary),
+            "account_summary_1_minute",
+            [("current_time", 1), ("portfolio", 1)],
+        )
 
-    if len(docs) == 1 and docs[0]["total_usd_value"] != 0:
-        doc = docs[0]
-        if doc["current_time"] == min(latest_two_times):
+async def async_snapshot_one(portfolio):
+    logger.info(f"🟢 Start snapshot for portfolio={portfolio['portfolio']} on exchange={portfolio['exchange']}")
+    try:
+        if portfolio["exchange"] == "okx":
+            await okx_snapshot_account_summary(portfolio)
+        elif portfolio["exchange"] == "bybit":
+            await bybit_snapshot_account_summary(portfolio)
+        
+        logger.info(f"✅ Finished snapshot for portfolio={portfolio['portfolio']}")
+
+    except Exception:
+        traceback.print_exc()
+        logger.exception(f"❌ Snapshot failed for portfolio={portfolio['portfolio']}, fallback to last-minute merge")
+
+        account_summary_collection = mongo.get_collection("account_summary_1_minute")
+        query = {
+                "current_time": current_time - timedelta(minutes=1), 
+        }
+        doc_map = {doc["portfolio"]: doc for doc in list(account_summary_collection.find(query))}
+        doc = doc_map.get(portfolio["portfolio"])
+
+        if doc:
             data = {
                 "portfolio": doc["portfolio"],
                 "exchange": doc["exchange"],
-                "total_usd_value": 0,
+                "total_usd_value": doc["total_usd_value"],
                 "balances": doc["balances"],
-                "transfer_adjustment": float(doc["total_usd_value"]),
-                "current_time": max(latest_two_times),
-                "tw_time": (max(latest_two_times) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S"),
+                "transfer_adjustment": doc.get("transfer_adjustment", 0),
+                "current_time": current_time, 
+                "tw_time": tw_time,
             }
-            collection.insert_one(data)
-            logger.info(f"✅ Inserted active transfer_adjustment for {data['portfolio']}")
-            data.pop("_id", None)
-            return {"data": data, "status": "success"}
 
-        elif doc["current_time"] == max(latest_two_times):
-            transfer_adjustment = -doc["total_usd_value"]
-            collection.update_one(
-                {"_id": doc["_id"]},
-                {"$set": {"transfer_adjustment": transfer_adjustment}},
-            )
-            logger.info(f"✅ Updated inactive transfer_adjustment for {doc['portfolio']}")
-            data = dict(doc)
-            data["transfer_adjustment"] = transfer_adjustment
-            data.pop("_id", None)
-            return {"data": data, "status": "success"}
-@task(pool='critical_pool')
-def build_snapshot_params(portfolios, current_time):
-    return [
-        {
-            "portfolio": p,
-            "current_time": current_time
+            try:
+                await asyncio.to_thread(
+                    mongo.insert_data, data, "account_summary_1_minute", [("current_time", 1), ("portfolio", 1)]
+                )
+                logger.info(f"🔄 Merge last-minute data for portfolio={portfolio['portfolio']} succeeded")
+            except Exception:
+                logger.exception(f"⚠️ Merge last-minute data for portfolio={portfolio['portfolio']} failed")
+        else:
+            logger.warning(f"⚠️ No previous snapshot found for portfolio={portfolio['portfolio']}")
+
+async def async_portfolio_snapshot(**kwargs):
+    # Merge snapshot
+    active_portfolios = list(mongo.get_collection("portfolio").find({"status": "active"}))
+    tasks = [async_snapshot_one(portfolio) for portfolio in active_portfolios]
+    await asyncio.gather(*tasks, return_exceptions=True)
+    
+    #Update transfer_adjustment
+    account_summary_collection = mongo.get_collection("account_summary_1_minute")
+    query = {
+        "current_time": {
+            "$gte": current_time - timedelta(minutes=1),
+            "$lte": current_time
         }
-        for p in portfolios
+    }
+    docs = list(account_summary_collection.find(query))
+    portfolios = set(doc["portfolio"] for doc in docs if "portfolio" in doc)
+    adjustment_tasks = [
+        asyncio.to_thread(set_transfer_adjustment, portfolio, account_summary_collection)
+        for portfolio in portfolios
     ]
+    await asyncio.gather(*adjustment_tasks, return_exceptions=True)
 
-@dag(
+def portfolio_snapshot():
+    asyncio.run(async_portfolio_snapshot())
+    
+with DAG(
     dag_id="DATA_account_summary_1_minute",
+    default_args=default_args,
+    description="Snapshot all active account summary",
     schedule_interval="* * * * *",
     catchup=False,
-    is_paused_upon_creation=True,
-    start_date=datetime(2025, 1, 1),
-    default_args={
-        "owner": "airflow",
-        "retry_delay": timedelta(seconds=10),
-        "on_failure_callback": AirflowAlert("slack").on_failure_callback,
-    },
-    description="Snapshot account summary from exchanges"
-)
-def dag_main():
-    current_time = get_current_time()
-    portfolios = get_active_portfolios()
-
-    # Snapshot current portfolio account summary into Mongo from exchanges
-    snapshot_tasks = snapshot_one_sync.expand_kwargs(
-        build_snapshot_params(portfolios, current_time)
-    )
-    
-    # Set transfer adjustment task after snapshot
-    transfer_tasks = set_transfer_adjustment_task.expand_kwargs(
-        build_snapshot_params(portfolios, current_time)
+) as dag:
+    process_task = PythonOperator(
+        task_id="account_summary",
+        python_callable=portfolio_snapshot,
+        execution_timeout=timedelta(minutes=1),
+        provide_context=True,
     )
 
-    # Set dependencies
-    snapshot_tasks >> transfer_tasks
-
-
-dag = dag_main()
+    process_task
