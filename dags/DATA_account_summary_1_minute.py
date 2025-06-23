@@ -282,6 +282,8 @@ async def async_snapshot_one(portfolio):
             await okx_snapshot_account_summary(portfolio)
         elif portfolio["exchange"] == "bybit":
             await bybit_snapshot_account_summary(portfolio)
+        elif portfolio["exchange"] == "binance":
+            await binance_snapshot_account_summary(portfolio)
         
         logger.info(f"✅ Finished snapshot for portfolio={portfolio['portfolio']}")
 
