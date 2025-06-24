@@ -282,14 +282,14 @@ async def bingx_snapshot_account_summary(portfolio):
         balance = (await client.get_account_balance())["data"]
         
         balances = {}
-        for asset in balance["balances"]:
+        for asset in balance:
             tmp = model_parser(
                 AssetBalance(
                     total=float(asset["balance"]),
-                    available=float(asset.get("available", asset.get("equity", 0))),
-                    notional=float(asset.get("usdValue", asset["balance"])),
-                    liability=float(asset.get("cumRealisedPnl", 0.0)),
-                    interest=float(asset.get("accruedInterest", 0.0)) or 0.0,
+                    available=float(asset.get("availableMargin", asset.get("equity", 0))),
+                    notional=float(asset["equity"]),  
+                    liability=float(asset.get("realisedProfit", 0)),
+                    interest=0.0,  
                 )
             )
             balances[asset["asset"]] = tmp
