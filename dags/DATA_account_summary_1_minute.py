@@ -11,6 +11,7 @@ from plugins.base.mongo import MongoConnector
 from krex.async_support.bybit.client import Client as Bybit_Client
 from krex.async_support.okx.client import Client as Okx_Client
 from krex.async_support.binance.client import Client as Binance_Client
+from krex.async_support.bingx.client import Client as Bingx_Client
 from plugins.model.account_summary import AccountSummary, AssetBalance
 from plugins.utils.model_parser import model_parser
 from plugins.alert.airflow_alert import AirflowAlert
@@ -113,8 +114,8 @@ async def bybit_snapshot_account_summary(portfolio):
                 return 0
             return adjustment
         
-        wallet_data = await client.get_wallet_balance()
-        account_data = wallet_data["result"]["list"][0]
+        balance = await client.get_wallet_balance()
+        account_data = balance["result"]["list"][0]
         balances = {}
 
         for asset in account_data["coin"]:
@@ -275,6 +276,40 @@ async def okx_snapshot_account_summary(portfolio):
             [("current_time", 1), ("portfolio", 1)],
         )
 
+async def bingx_snapshot_account_summary(portfolio):
+    async with Bingx_Client(api_key=portfolio["api_key"], api_secret=portfolio["api_secret"], preload_product_table=False) as client:
+             
+        balance = await client.get_account_balance()
+        
+        balances = {}
+        for asset in balance["balances"]:
+            tmp = model_parser(
+                AssetBalance(
+                    total=float(asset["balance"]),
+                    available=float(asset.get("available", asset.get("equity", 0))),
+                    notional=float(asset.get("usdValue", asset["balance"])),
+                    liability=float(asset.get("cumRealisedPnl", 0.0)),
+                    interest=float(asset.get("accruedInterest", 0.0)) or 0.0,
+                )
+            )
+            balances[asset["asset"]] = tmp
+
+        account_summary = AccountSummary(
+            portfolio=portfolio["portfolio"],
+            exchange=portfolio["exchange"],
+            total_usd_value=float(balance["totalEquity"]),
+            balances=balances,
+            transfer_adjustment= 0,  # 先設為 0 帶krex補上fucction後更新
+            current_time=current_time,
+            tw_time=tw_time,
+        )
+
+        mongo.insert_data(
+            model_parser(account_summary),
+            "account_summary_1_minute",
+            [("current_time", 1), ("portfolio", 1)],
+        )
+
 async def async_snapshot_one(portfolio):
     logger.info(f"🟢 Start snapshot for portfolio={portfolio['portfolio']} on exchange={portfolio['exchange']}")
     try:
@@ -284,6 +319,8 @@ async def async_snapshot_one(portfolio):
             await bybit_snapshot_account_summary(portfolio)
         elif portfolio["exchange"] == "binance":
             await binance_snapshot_account_summary(portfolio)
+        elif portfolio["exchange"] == "bingx":
+            await bingx_snapshot_account_summary(portfolio)
         
         logger.info(f"✅ Finished snapshot for portfolio={portfolio['portfolio']}")
 
