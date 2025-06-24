@@ -297,7 +297,7 @@ async def bingx_snapshot_account_summary(portfolio):
         account_summary = AccountSummary(
             portfolio=portfolio["portfolio"],
             exchange=portfolio["exchange"],
-            total_usd_value=float(balance["totalEquity"]),
+            total_usd_value=sum(b.notional for b in balances.values()),
             balances=balances,
             transfer_adjustment= 0,  # 先設為 0 帶krex補上fucction後更新
             current_time=current_time,
