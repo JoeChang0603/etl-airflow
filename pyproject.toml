@@ -7,7 +7,7 @@ dependencies = [
   "pymongo>=4.12.0",
   "python-dotenv>=1.1.0",
   "ruff>=0.11.6",
-  "krex>=0.4.4",
+  "krex>=0.5.0",
 ]
 description = "Add your description here"
 name = "data-warehouse"
