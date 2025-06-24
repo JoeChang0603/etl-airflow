@@ -279,7 +279,7 @@ async def okx_snapshot_account_summary(portfolio):
 async def bingx_snapshot_account_summary(portfolio):
     async with Bingx_Client(api_key=portfolio["api_key"], api_secret=portfolio["api_secret"], preload_product_table=False) as client:
              
-        balance = await client.get_account_balance()
+        balance = await client.get_account_balance()["data"]
         
         balances = {}
         for asset in balance["balances"]:
