@@ -282,6 +282,7 @@ async def bingx_snapshot_account_summary(portfolio):
         balance = (await client.get_account_balance())["data"]
         
         balances = {}
+        total_usd = 0.0
         for asset in balance:
             tmp = model_parser(
                 AssetBalance(
@@ -293,11 +294,12 @@ async def bingx_snapshot_account_summary(portfolio):
                 )
             )
             balances[asset["asset"]] = tmp
+            total_usd += float(asset.get("equity", 0))
 
         account_summary = AccountSummary(
             portfolio=portfolio["portfolio"],
             exchange=portfolio["exchange"],
-            total_usd_value=sum(b.notional for b in balances.values()),
+            total_usd_value=total_usd,
             balances=balances,
             transfer_adjustment= 0,  # 先設為 0 帶krex補上fucction後更新
             current_time=current_time,
