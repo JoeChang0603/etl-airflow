@@ -22,6 +22,8 @@ x-airflow-common:
     AIRFLOW__SCHEDULER__SCHEDULER_HEARTBEAT_SEC: 10
     AIRFLOW__SCHEDULER__MIN_FILE_PROCESS_INTERVAL: 30
     AIRFLOW__LOGGING__REMOTE_LOGGING: 'False'
+    AIRFLOW__LOGGING__REMOTE_BASE_LOG_FOLDER: /opt/airflow/logs
+    AIRFLOW__CORE__BASE_LOG_FOLDER: /opt/airflow/logs
     AIRFLOW__LOGGING__LOG_FETCH_TIMEOUT_SEC: 10
     AIRFLOW__LOGGING__LOG_FETCH_RETRIES: 5
     
@@ -102,13 +104,10 @@ services:
   airflow-worker:
     <<: *airflow-common
     command: >
-      celery worker
-    # command: >
-    #   airflow celery worker
-    #   --concurrency=2
-    #   --max-tasks-per-child=50
-    #   --max-memory-per-child=1000000
-    #   --autoscale=4,1
+        airflow celery worker 
+        --concurrency=4 
+        --max-tasks-per-child=50 
+        --max-memory-per-child=2000000
     healthcheck:
       test:
         - "CMD-SHELL"
@@ -121,13 +120,10 @@ services:
   airflow-worker-2:
     <<: *airflow-common
     command: >
-      celery worker
-    # command: >
-    #   airflow celery worker
-    #   --concurrency=2
-    #   --max-tasks-per-child=50
-    #   --max-memory-per-child=1000000
-    #   --autoscale=4,1
+      airflow celery worker 
+      --concurrency=4 
+      --max-tasks-per-child=50 
+      --max-memory-per-child=2000000
     healthcheck:
       test:
         - "CMD-SHELL"
@@ -140,13 +136,10 @@ services:
   airflow-worker-3:
     <<: *airflow-common
     command: >
-      celery worker
-    # command: >
-    #   airflow celery worker
-    #   --concurrency=2
-    #   --max-tasks-per-child=50
-    #   --max-memory-per-child=1000000
-    #   --autoscale=4,1
+      airflow celery worker 
+      --concurrency=4 
+      --max-tasks-per-child=50 
+      --max-memory-per-child=2000000
     healthcheck:
       test:
         - "CMD-SHELL"
