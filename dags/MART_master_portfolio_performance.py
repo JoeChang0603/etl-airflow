@@ -156,12 +156,12 @@ with DAG(
     description="cauculate the NAV(Net Asset Value),Current Return,CRR(Cumulative Return),CD(Current DrowDown),MDD(Maximum DrowDown)",
     schedule_interval="2,7,12,17,22,27,32,37,42,47,52,57 * * * *",
     catchup=False,
+    tags=["C_MART", "mongo"],
 ) as dag:
     process_task = PythonOperator(
         task_id="process_mongo_data",
         python_callable=process_mongo_data,
         provide_context=True,
-        tags=["C_MART", "mongo"],
     )
 
     process_task

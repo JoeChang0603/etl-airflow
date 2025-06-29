@@ -397,13 +397,13 @@ with DAG(
     description="Snapshot all active account summary",
     schedule_interval="* * * * *",
     catchup=False,
+    tags=["C_DATA", "mongo"],
 ) as dag:
     process_task = PythonOperator(
         task_id="account_summary",
         python_callable=portfolio_snapshot,
         execution_timeout=timedelta(minutes=1),
         provide_context=True,
-        tags=["C_DATA", "mongo"],
     )
 
     process_task

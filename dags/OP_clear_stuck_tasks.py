@@ -22,6 +22,7 @@ dag = DAG(
     catchup=False,
     max_active_runs=1,
     description="Auto-clear stuck running tasks (non-kill)",
+    tags=["OP", "mongo"],
 )
 
 @provide_session
@@ -65,5 +66,4 @@ PythonOperator(
     task_id="OP_clear_stuck_tasks",
     python_callable=clear_stuck_tasks,
     dag=dag,
-    tags=["OP", "mongo"],
 )

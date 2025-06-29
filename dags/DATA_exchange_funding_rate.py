@@ -87,12 +87,12 @@ with DAG(
     description="Snapshot funding rates per exchange",
     schedule_interval="0 */2 * * *",
     catchup=False,
+    tags=["C_DATA", "mongo"],
 ) as dag:
     process_task = PythonOperator(
         task_id="exchange_funding_rate",
         python_callable=funding_rate_snapshot,
         provide_context=True,
-        tags=["C_DATA", "mongo"],
     )
 
     process_task

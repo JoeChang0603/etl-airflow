@@ -96,12 +96,12 @@ with DAG(
     description="Snapshot interest rates per exchange",
     schedule_interval="0 * * * *",
     catchup=False,
+    tags=["C_DATA", "mongo"],
 ) as dag:
     process_task = PythonOperator(
         task_id="exchange_interest_rate",
         python_callable=interest_rate_snapshot,
         provide_context=True,
-        tags=["C_DATA", "mongo"],
     )
 
     process_task
