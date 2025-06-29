@@ -2,7 +2,7 @@
 
 # 設定 DAG 名稱與時間限制（分鐘）
 DAG_IDS=("DATA_account_summary_1_minute")
-THRESHOLD_MINUTES=10  # 超過 60 分鐘視為卡住
+THRESHOLD_MINUTES=10  # 超過 10 分鐘視為卡住
 
 for DAG_ID in "${DAG_IDS[@]}"; do
 
