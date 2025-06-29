@@ -9,7 +9,7 @@ from plugins.alert.airflow_alert import AirflowAlert
     start_date=dt(2025, 6, 1),
     schedule_interval="*/5 * * * *",   # 每 5 分钟跑一次
     catchup=False,
-    tags=["mongo", "backup"],
+    tags=["OP", "mongo"],
     on_failure_callback= AirflowAlert("slack").on_failure_callback,
 )
 

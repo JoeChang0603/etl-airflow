@@ -92,6 +92,7 @@ with DAG(
         task_id="exchange_funding_rate",
         python_callable=funding_rate_snapshot,
         provide_context=True,
+        tags=["C_DATA", "mongo"],
     )
 
     process_task

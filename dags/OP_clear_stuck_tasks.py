@@ -65,4 +65,5 @@ PythonOperator(
     task_id="OP_clear_stuck_tasks",
     python_callable=clear_stuck_tasks,
     dag=dag,
+    tags=["OP", "mongo"],
 )

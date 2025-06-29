@@ -101,6 +101,7 @@ with DAG(
         task_id="exchange_interest_rate",
         python_callable=interest_rate_snapshot,
         provide_context=True,
+        tags=["C_DATA", "mongo"],
     )
 
     process_task

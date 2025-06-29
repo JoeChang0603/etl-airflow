@@ -91,6 +91,7 @@ with DAG(
     description="Get the diff of funding rate and interest rate of every trading symbol in different exchange",
     schedule_interval="2,7,12,17,22,27,32,37,42,47,52,57 * * * *",
     catchup=False,
+    tags=["C_MART", "mongo"],
 ) as dag:
     # wait_parent1 = ExternalTaskSensor(
     #     task_id='wait_parent1_task',

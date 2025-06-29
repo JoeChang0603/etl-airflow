@@ -403,6 +403,7 @@ with DAG(
         python_callable=portfolio_snapshot,
         execution_timeout=timedelta(minutes=1),
         provide_context=True,
+        tags=["C_DATA", "mongo"],
     )
 
     process_task

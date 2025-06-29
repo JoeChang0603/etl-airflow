@@ -137,6 +137,7 @@ with DAG(
         task_id="process_mongo_data",
         python_callable=process_mongo_data,
         provide_context=True,
+        tags=["C_MART", "mongo"],
     )
 
     process_task
