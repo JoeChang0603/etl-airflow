@@ -29,6 +29,7 @@ default_args = {
 mongo = MongoConnector("C_DATA")
 tz = pytz.timezone("Asia/Taipei")
 current_time = datetime.utcnow().replace(second=0, microsecond=0)
+last_minute = current_time - timedelta(minutes=1)
 tw_time = (
     datetime.now(tz).replace(second=0, microsecond=0).strftime("%Y-%m-%d %H:%M:%S")
 )
@@ -366,9 +367,16 @@ async def async_portfolio_snapshot(**kwargs):
     
     #Update transfer_adjustment
     account_summary_collection = mongo.get_collection("account_summary_1_minute")
+    #Check if there are any documents in the last minute
+    query = {"current_time": last_minute}
+    docs = list(account_summary_collection.find(query))
+    if not docs:
+        logger.info("⚠️ No account summary documents found for the past minute. Skipping transfer adjustment.")
+        return 
+    
     query = {
         "current_time": {
-            "$gte": current_time - timedelta(minutes=1),
+            "$gte": last_minute,
             "$lte": current_time
         }
     }
