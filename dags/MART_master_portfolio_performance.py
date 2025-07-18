@@ -46,7 +46,7 @@ def get_active_account_summary():
         # ⑤ 不再需要輔助欄位 non_zero
         {"$project": {"non_zero": 0}},
     ]
-    portfolio_df = pd.DataFrame(list(portfolio.find({})))
+    portfolio_df = pd.DataFrame(list(portfolio.find({"frequency": {"$ne": "1m"}})))
     account_summary_df = pd.DataFrame(list(account_summary.aggregate(pipeline)))
 
     df = pd.merge(portfolio_df, account_summary_df, on="portfolio", how="inner").loc[

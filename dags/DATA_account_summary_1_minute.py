@@ -7,11 +7,13 @@ import aiohttp
 from datetime import datetime, timedelta
 from airflow import DAG
 from airflow.operators.python import PythonOperator
+from airflow.operators.trigger_dagrun import TriggerDagRunOperator
 from plugins.base.mongo import MongoConnector
 from krex.async_support.bybit.client import Client as Bybit_Client
 from krex.async_support.okx.client import Client as Okx_Client
 from krex.async_support.binance.client import Client as Binance_Client
 from krex.async_support.bingx.client import Client as Bingx_Client
+from krex.async_support.bitmex.client import Client as Bitmex_Client
 from plugins.model.account_summary import AccountSummary, AssetBalance
 from plugins.utils.model_parser import model_parser
 from plugins.alert.airflow_alert import AirflowAlert
@@ -313,6 +315,60 @@ async def bingx_snapshot_account_summary(portfolio):
             [("current_time", 1), ("portfolio", 1)],
         )
 
+async def bitmex_snapshot_account_summary(portfolio):
+    async with Bitmex_Client(api_key=portfolio["api_key"], api_secret=portfolio["api_secret"], preload_product_table=False) as client:
+             
+        balance = await client.get_wallet_summary()
+        
+        balances = {}
+        total_usd = 0.0
+        for asset in balance:
+            #balances計算
+            currency = asset["currency"]
+            raw_amount = asset["amount"] if asset["amount"] != 0 else 0
+
+            #Amount精度
+            if currency.upper() in ["XBT", "BTC", "WBTC"]:
+                amount = raw_amount / 1e8
+            else:
+                amount = raw_amount / 1e6
+
+            tmp = model_parser(
+                AssetBalance(
+                    total=amount,
+                    available=amount,         # BitMEX 沒有區分 available，預設全可用
+                    notional=amount,          # 暫定等於 USD 價值，因是 USDt
+                    liability=0.0,            # BitMEX 沒提供，預設 0
+                    interest=0.0              # 無利息欄位，設 0
+                )
+            )
+            balances[currency] = tmp
+
+            #Total_Usd_Value計算
+            if currency.upper() in ["USDT", "USD", "USDC"]:
+                total_usd += amount * 1.0
+            else:
+                info = await client.get_instrument_info()
+                for item in info:
+                    if item.get("typ") == "IFXXXP" and item.get("symbol").upper() == f"{currency.upper()}_USDT":
+                        total_usd += amount * item.get("lastPrice")
+
+        account_summary = AccountSummary(
+            portfolio=portfolio['portfolio'],
+            exchange=portfolio["exchange"],
+            total_usd_value=total_usd,
+            balances=balances,
+            transfer_adjustment=0,      # 先設為 0 帶krex補上fucction後更新
+            current_time=current_time,
+            tw_time=tw_time,
+        )
+
+        mongo.insert_data(
+            model_parser(account_summary),
+            "account_summary_1_minute",
+            [("current_time", 1), ("portfolio", 1)],
+        )
+
 async def async_snapshot_one(portfolio):
     logger.info(f"🟢 Start snapshot for portfolio={portfolio['portfolio']} on exchange={portfolio['exchange']}")
     try:
@@ -324,6 +380,8 @@ async def async_snapshot_one(portfolio):
             await binance_snapshot_account_summary(portfolio)
         elif portfolio["exchange"] == "bingx":
             await bingx_snapshot_account_summary(portfolio)
+        elif portfolio["exchange"] == "bitmex":
+            await bitmex_snapshot_account_summary(portfolio)
         
         logger.info(f"✅ Finished snapshot for portfolio={portfolio['portfolio']}")
 
@@ -406,4 +464,10 @@ with DAG(
         provide_context=True,
     )
 
-    process_task
+    mart_1_minute = TriggerDagRunOperator(
+        task_id="process_mongo_data",
+        trigger_dag_id="MART_master_portfolio_performance_1_minute",
+        wait_for_completion=False   # A 不等待 B
+    )
+
+    process_task >> mart_1_minute
