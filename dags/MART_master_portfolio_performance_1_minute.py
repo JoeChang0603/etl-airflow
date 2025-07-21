@@ -53,11 +53,6 @@ def get_active_account_summary() -> pd.DataFrame:
         {}, {"current_time": 1}, sort=[("current_time", -1)]
     )["current_time"]
     account_summary_df = pd.DataFrame(list(account_summary.find({"current_time": latest_ts})))
-    print(portfolio_df)
-    print(account_summary_df)
-
-    
-
 
     df = pd.merge(portfolio_df, account_summary_df, on="portfolio", how="inner").loc[
         :,

@@ -7,7 +7,7 @@ from airflow.utils.session import provide_session
 from datetime import datetime, timezone
 
 # 設定參數
-DAG_IDS_TO_CLEAN = ["DATA_account_summary_1_minute"]
+DAG_IDS_TO_CLEAN = ["DATA_account_summary_1_minute", "MART_master_portfolio_performance_1_minute"]
 THRESHOLD_MINUTES = 5  # 超過幾分鐘視為卡住
 DEFAULT_ARGS = {
     "owner": "airflow",
