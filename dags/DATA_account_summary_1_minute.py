@@ -14,6 +14,7 @@ from krex.async_support.okx.client import Client as Okx_Client
 from krex.async_support.binance.client import Client as Binance_Client
 from krex.async_support.bingx.client import Client as Bingx_Client
 from krex.async_support.bitmex.client import Client as Bitmex_Client
+from krex.async_support.zoomex.client import Client as Zoomex_Client
 from plugins.model.account_summary import AccountSummary, AssetBalance
 from plugins.utils.model_parser import model_parser
 from plugins.alert.airflow_alert import AirflowAlert
@@ -369,6 +370,65 @@ async def bitmex_snapshot_account_summary(portfolio):
             [("current_time", 1), ("portfolio", 1)],
         )
 
+async def zoomex_snapshot_account_summary(portfolio):
+    async with Zoomex_Client(
+        api_key=portfolio["api_key"],
+        api_secret=portfolio["api_secret"]
+    ) as client:
+
+        balance = await client.get_wallet_balance()
+        account_data  = balance["result"]["list"][0]
+
+        STABLES = {"USD", "USDT", "USDC", "FDUSD", "BUSD", "TUSD", "DAI", "USDe", "USDD"}
+
+        balances = {}
+        total_usd = 0.0
+        missing_prices = []  # 若有非穩定幣且沒有 usdValue，可在後面用行情補價
+
+        for asset in account_data.get("coin", []):
+            coin = asset.get("coin")
+
+            total = float(asset.get("walletBalance"))
+            available = float(asset.get("equity"))
+            liability = float(asset.get("cumRealisedPnl"))
+            interest = float(asset.get("accruedInterest") or 0)
+
+            if asset.get("usdValue") not in (None, "", "null"):
+                usd_notional = float(asset.get("usdValue"))
+            elif coin in STABLES:
+                usd_notional = available
+            else:
+                usd_notional = 0.0
+                missing_prices.append((coin, available))  # 需要行情時在這裡補
+
+            tmp = model_parser(
+                AssetBalance(
+                    total=total,
+                    available=available,
+                    notional=usd_notional,
+                    liability=liability,
+                    interest=interest,
+                )
+            )
+            balances[coin] = tmp
+            total_usd += usd_notional
+
+        account_summary = AccountSummary(
+            portfolio=portfolio["portfolio"],
+            exchange=portfolio["exchange"],
+            total_usd_value=float(total_usd),
+            balances=balances,
+            transfer_adjustment= 0,     
+            current_time=current_time,
+            tw_time=tw_time,
+        )
+        mongo.insert_data(
+            model_parser(account_summary),
+            "account_summary_1_minute",
+            [("current_time", 1), ("portfolio", 1)],
+        )
+
+
 async def async_snapshot_one(portfolio):
     logger.info(f"🟢 Start snapshot for portfolio={portfolio['portfolio']} on exchange={portfolio['exchange']}")
     try:
@@ -382,6 +442,8 @@ async def async_snapshot_one(portfolio):
             await bingx_snapshot_account_summary(portfolio)
         elif portfolio["exchange"] == "bitmex":
             await bitmex_snapshot_account_summary(portfolio)
+        elif portfolio["exchange"] == "zoomex":
+            await zoomex_snapshot_account_summary(portfolio)
         
         logger.info(f"✅ Finished snapshot for portfolio={portfolio['portfolio']}")
 
