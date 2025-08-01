@@ -42,26 +42,23 @@ def get_active_account_summary() -> pd.DataFrame:
     pipeline = [
         {
             "$match": {
-                "frequency": "1m"
+                "frequency": "1m",
+                "status": "active"
             }
         }
     ]
     latest_doc = list(portfolio.aggregate(pipeline))
     portfolio_df = pd.DataFrame(latest_doc)
 
-    latest_ts = account_summary.find_one(
-        {}, {"current_time": 1}, sort=[("current_time", -1)]
-    )["current_time"]
     pipeline = [
-        {"$match": {"current_time": latest_ts}},         # 只要最新那一批
-        {"$sort": {"_id": 1}},                   
-        {
-            "$group": {                                  # 每個 portfolio 只留第一筆
-                "_id": "$portfolio",             
-                "doc": {"$first": "$$ROOT"}
-            }
-        },
-        {"$replaceRoot": {"newRoot": "$doc"}}
+            {"$sort": {"portfolio": 1, "current_time": -1}},  # 先依 portfolio 排，再按 current_time 降序
+            {
+                "$group": {
+                    "_id": "$portfolio",
+                    "doc": {"$first": "$$ROOT"}  # 每組 portfolio 保留 current_time 最大的那筆
+                }
+            },
+            {"$replaceRoot": {"newRoot": "$doc"}}
     ]
     account_summary_df = pd.DataFrame(list(account_summary.aggregate(pipeline)))
 
@@ -76,7 +73,6 @@ def get_active_account_summary() -> pd.DataFrame:
             "transfer_adjustment",
         ],
     ]
-    print(df)
 
     df["total_usd_value"] = df["total_usd_value"].apply(lambda x: round(x, 10))
     df["transfer_adjustment"] = df["transfer_adjustment"].apply(lambda x: round(x, 10))
