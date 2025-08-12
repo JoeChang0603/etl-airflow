@@ -319,16 +319,15 @@ async def bingx_snapshot_account_summary(portfolio):
 async def bitmex_snapshot_account_summary(portfolio):
     async with Bitmex_Client(api_key=portfolio["api_key"], api_secret=portfolio["api_secret"], preload_product_table=False) as client:
              
-        balance = await client.get_wallet_summary()
-        
+        margins = await client.get_margin()
         balances = {}
         total_usd = 0.0
-        for asset in balance:
-            #balances計算
+        
+        for asset in margins:
             currency = asset["currency"]
-            raw_amount = asset["amount"] if asset["amount"] != 0 else 0
+            raw_amount = asset["marginBalance"] if asset["marginBalance"] != 0 else 0
 
-            #Amount精度
+            # 精度處理
             if currency.upper() in ["XBT", "BTC", "WBTC"]:
                 amount = raw_amount / 1e8
             else:
@@ -337,22 +336,23 @@ async def bitmex_snapshot_account_summary(portfolio):
             tmp = model_parser(
                 AssetBalance(
                     total=amount,
-                    available=amount,         # BitMEX 沒有區分 available，預設全可用
-                    notional=amount,          # 暫定等於 USD 價值，因是 USDt
-                    liability=0.0,            # BitMEX 沒提供，預設 0
-                    interest=0.0              # 無利息欄位，設 0
+                    available=amount,         # 這裡你也可以改成 availableMargin / 精度
+                    notional=amount,          # 暫定等於 USD 價值
+                    liability=0.0,            # 無負債資料
+                    interest=0.0              # 無利息資料
                 )
             )
             balances[currency] = tmp
 
-            #Total_Usd_Value計算
+            # 計算 USD 總值
             if currency.upper() in ["USDT", "USD", "USDC"]:
-                total_usd += amount * 1.0
+                total_usd += amount
             else:
                 info = await client.get_instrument_info()
                 for item in info:
                     if item.get("typ") == "IFXXXP" and item.get("symbol").upper() == f"{currency.upper()}_USDT":
                         total_usd += amount * item.get("lastPrice")
+                        break
 
         account_summary = AccountSummary(
             portfolio=portfolio['portfolio'],
