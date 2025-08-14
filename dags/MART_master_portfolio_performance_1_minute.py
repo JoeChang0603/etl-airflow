@@ -27,6 +27,10 @@ master_portfolio_performance = C_MART.get_collection("master_portfolio_performan
 
 current_time = datetime.utcnow().replace(second=0, microsecond=0)
 
+aggr_list = {
+    "pmm" : ["pmm-bitmex-chen", "pmm-bybit-chen", "pmm-bitmex-liao", "pmm-okx-liao", "pmm-okx-mi", "pmm-bitmex-mi"]
+}
+
 def get_active_account_summary() -> pd.DataFrame:
     """
     從 portfolio 撈出 frequency="1m" 的組別，並合併 account_summary 中最新一筆資料，
@@ -73,6 +77,18 @@ def get_active_account_summary() -> pd.DataFrame:
             "transfer_adjustment",
         ],
     ]
+
+    pieces = [df]
+    for group_name, portfolios in aggr_list.items():
+        sub = df[df["portfolio"].isin(portfolios)].copy()
+        if sub.empty:
+            continue
+        sub["master_portfolio"] = group_name
+        sub["portfolio"] = group_name
+        pieces.append(sub)
+    
+    df = pd.concat(pieces, ignore_index=True)
+
 
     df["total_usd_value"] = df["total_usd_value"].apply(lambda x: round(x, 10))
     df["transfer_adjustment"] = df["transfer_adjustment"].apply(lambda x: round(x, 10))
