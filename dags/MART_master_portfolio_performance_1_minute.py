@@ -28,7 +28,7 @@ master_portfolio_performance = C_MART.get_collection("master_portfolio_performan
 current_time = datetime.utcnow().replace(second=0, microsecond=0)
 
 aggr_list = {
-    "pmm" : ["pmm-bitmex-chen", "pmm-bybit-chen", "pmm-bitmex-liao", "pmm-okx-liao",  "pmm-bybit-liao", "pmm-okx-mi", "pmm-bitmex-mi", "pmm-bybit-mi"]
+    "pmm" : ["pmm-bitmex-chen", "pmm-bybit-chen", "pmm-bybit-chen-2", "pmm-bitmex-liao", "pmm-okx-liao",  "pmm-bybit-liao", "pmm-okx-mi", "pmm-bitmex-mi", "pmm-bybit-mi"]
 }
 
 def get_active_account_summary() -> pd.DataFrame:
