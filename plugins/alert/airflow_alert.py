@@ -15,7 +15,7 @@ class AirflowAlert(object):
         self.bot.post_alert(context, title="Failed Task Alert")
 
     def on_retry_callback(self, context):
-        self.bot.post_warning(context, title="Retry Task Alert")
+        self.bot.post_retry(context, title="Retry Task Alert")
 
 
 # class AirflowAlert(object):

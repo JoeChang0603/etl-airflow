@@ -9,6 +9,8 @@ class Env:
     LOCAL_MONGO_URI = os.getenv("LOCAL_MONGO_URI")
     CLOUD_MONGO_URI = os.getenv("CLOUD_MONGO_URI")
 
+    # Slack Url
+    SLACK_POSITION_ALERT_CHANNEL = os.getenv("SLACK_POSITION_ALERT_CHANNEL")
     # Slack API
     SLACK_BOT_GHOST = os.getenv("SLACK_BOT_GHOST")
     SLACK_CHANNEL_ALL_KAIROS = os.getenv("SLACK_CHANNEL_ALL_KAIROS")
@@ -22,6 +24,7 @@ class Env:
         required_vars = {
             "LOCAL_MONGO_URI": cls.LOCAL_MONGO_URI,
             "CLOUD_MONGO_URI": cls.CLOUD_MONGO_URI,
+            "SLACK_POSITION_ALERT_CHANNEL": cls.SLACK_POSITION_ALERT_CHANNEL,
             "SLACK_BOT_GHOST": cls.SLACK_BOT_GHOST,
             "SLACK_CHANNEL_ALL_KAIROS": cls.SLACK_CHANNEL_ALL_KAIROS,
             "SLACK_CHANNEL_CRITICAL": cls.SLACK_CHANNEL_CRITICAL,

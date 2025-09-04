@@ -18,6 +18,7 @@ from krex.async_support.zoomex.client import Client as Zoomex_Client
 from plugins.model.account_summary import AccountSummary, AssetBalance
 from plugins.utils.model_parser import model_parser
 from plugins.alert.airflow_alert import AirflowAlert
+from plugins.alert.slack_alert import send_slack_message
 
 logger = logging.getLogger(__name__)
 
@@ -146,6 +147,18 @@ async def bybit_snapshot_account_summary(portfolio):
             tw_time=tw_time,
         )
 
+        threshold = portfolio.get("position_threshold")
+        if threshold and account_summary.total_usd_value<=threshold:
+            text = (
+                "```" 
+                f"⚠️ Total_Usd_Value Under {threshold}\n"
+                f"💼 Portfolio     : {portfolio['portfolio']}\n"
+                f"💰 Current Value : {account_summary.total_usd_value:,.2f}\n"
+                f"🕒 Time(UTC)     : {current_time}"
+                "```" 
+            )
+            send_slack_message(text)
+
         mongo.insert_data(
             model_parser(account_summary),
             "account_summary_1_minute",
@@ -215,6 +228,18 @@ async def binance_snapshot_account_summary(portfolio):
             tw_time=tw_time,
         )
 
+        threshold = portfolio.get("position_threshold")
+        if threshold and account_summary.total_usd_value<=threshold:
+            text = (
+                "```" 
+                f"⚠️ Total_Usd_Value Under {threshold}\n"
+                f"💼 Portfolio     : {portfolio['portfolio']}\n"
+                f"💰 Current Value : {account_summary.total_usd_value:,.2f}\n"
+                f"🕒 Time(UTC)     : {current_time}"
+                "```" 
+            )
+            send_slack_message(text)
+
         mongo.insert_data(
             model_parser(account_summary),
             "account_summary_1_minute",
@@ -274,6 +299,18 @@ async def okx_snapshot_account_summary(portfolio):
             tw_time=tw_time,
         )
 
+        threshold = portfolio.get("position_threshold")
+        if threshold and account_summary.total_usd_value<=threshold:
+            text = (
+                "```" 
+                f"⚠️ Total_Usd_Value Under {threshold}\n"
+                f"💼 Portfolio     : {portfolio['portfolio']}\n"
+                f"💰 Current Value : {account_summary.total_usd_value:,.2f}\n"
+                f"🕒 Time(UTC)     : {current_time}"
+                "```" 
+            )
+            send_slack_message(text)
+
         mongo.insert_data(
             model_parser(account_summary),
             "account_summary_1_minute",
@@ -309,6 +346,18 @@ async def bingx_snapshot_account_summary(portfolio):
             current_time=current_time,
             tw_time=tw_time,
         )
+
+        threshold = portfolio.get("position_threshold")
+        if threshold and account_summary.total_usd_value<=threshold:
+            text = (
+                "```" 
+                f"⚠️ Total_Usd_Value Under {threshold}\n"
+                f"💼 Portfolio     : {portfolio['portfolio']}\n"
+                f"💰 Current Value : {account_summary.total_usd_value:,.2f}\n"
+                f"🕒 Time(UTC)     : {current_time}"
+                "```" 
+            )
+            send_slack_message(text)
 
         mongo.insert_data(
             model_parser(account_summary),
@@ -363,6 +412,18 @@ async def bitmex_snapshot_account_summary(portfolio):
             current_time=current_time,
             tw_time=tw_time,
         )
+
+        threshold = portfolio.get("position_threshold")
+        if threshold and account_summary.total_usd_value<=threshold:
+            text = (
+                "```" 
+                f"⚠️ Total_Usd_Value Under {threshold}\n"
+                f"💼 Portfolio     : {portfolio['portfolio']}\n"
+                f"💰 Current Value : {account_summary.total_usd_value:,.2f}\n"
+                f"🕒 Time(UTC)     : {current_time}"
+                "```" 
+            )
+            send_slack_message(text)
 
         mongo.insert_data(
             model_parser(account_summary),
@@ -422,6 +483,19 @@ async def zoomex_snapshot_account_summary(portfolio):
             current_time=current_time,
             tw_time=tw_time,
         )
+
+        threshold = portfolio.get("position_threshold")
+        if threshold and account_summary.total_usd_value<=threshold:
+            text = (
+                "```" 
+                f"⚠️ Total_Usd_Value Under {threshold}\n"
+                f"💼 Portfolio     : {portfolio['portfolio']}\n"
+                f"💰 Current Value : {account_summary.total_usd_value:,.2f}\n"
+                f"🕒 Time(UTC)     : {current_time}"
+                "```" 
+            )
+            send_slack_message(text)
+            
         mongo.insert_data(
             model_parser(account_summary),
             "account_summary_1_minute",

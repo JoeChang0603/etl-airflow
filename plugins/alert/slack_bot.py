@@ -27,7 +27,7 @@ class SlackBot:
         message = format_message(context, **kwargs)
         return self.post_message(context, message)
 
-    def post_warning(self, context, **kwargs):
+    def post_retry(self, context, **kwargs):
         kwargs["icon"] = ":large_orange_circle:"
         message = format_message(context, **kwargs)
         return self.post_message(context, message)
