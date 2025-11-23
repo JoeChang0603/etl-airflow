@@ -1,8 +1,8 @@
-# Data Warehouse
+# 🗄️ Data Warehouse
 
 Airflow-powered pipelines that snapshot exchange data (balances, funding, interest) and aggregate portfolio performance into MongoDB for monitoring, alerting, and downstream analytics.
 
-## Architecture
+## 🧭 Architecture
 ```mermaid
 flowchart LR
     Exchanges((Exchanges\nBybit/OKX/Binance/Bitmex/BingX/Zoomex)) -->|REST/WebSocket| Snapshots[DATA_* DAGs\nAccount/position/rate snapshots]
@@ -13,7 +13,7 @@ flowchart LR
     C_DATA --> CloudSync[OP_cloud_sync\nlocal → cloud backup]
 ```
 
-## DAG catalog (what runs where)
+## 📅 DAG catalog (what runs where)
 - `DATA_account_summary_1_minute`: Per-portfolio account snapshot (balances, transfer adjustments, Slack low-balance alert) every minute into `C_DATA.account_summary_1_minute`.
 - `DATA_exchange_funding_rate`: BTC/ETH funding-rate history every 2h into `C_DATA.exchange_funding_rate`.
 - `DATA_exchange_interest_rate`: Hourly borrow/interest rates (USDT/USD/USDC) into `C_DATA.exchange_interest_rate`.
@@ -22,13 +22,13 @@ flowchart LR
 - `OP_cloud_sync`: Copies every Mongo collection from local to cloud (time-aware incremental if `current_time` exists).
 - `OP_clear_stuck_tasks`: Utility DAG for Airflow housekeeping.
 
-## Prerequisites
+## 🧰 Prerequisites
 - Docker + Docker Compose v2
 - Python 3.11+ if running tools locally
 - MongoDB (URIs for both local and cloud targets)
 - Exchange API credentials and Slack webhook tokens/IDs for alerts
 
-## Configuration
+## ⚙️ Configuration
 Create a `.env` in the repo root (used by Airflow and Docker Compose):
 ```bash
 # Mongo
@@ -52,7 +52,7 @@ AIRFLOW_UID=50000
 AIRFLOW_GID=0
 ```
 
-## Run locally
+## 🚀 Run locally
 ```bash
 # 1) Bootstrap DB, pools, and user
 docker compose up airflow-init
@@ -66,7 +66,7 @@ docker compose up -d
 - Airflow UI: http://localhost:8080 (credentials from `.env`)
 - Logs are written to `./logs`; `deploy.sh` pre-creates and chmods with the Airflow user.
 
-## Exploring data (quick plot)
+## 📊 Exploring data (quick plot)
 ```bash
 pip install pandas matplotlib pymongo
 python - <<'PY'
@@ -89,11 +89,11 @@ PY
 ```
 Use `C_DATA.account_summary_1_minute` for per-portfolio balances or `C_DATA.exchange_funding_rate` / `exchange_interest_rate` for market rates.
 
-## Development & ops notes
+## 🛠️ Development & ops notes
 - Code lives in `dags/` (tasks) and `plugins/` (connectors, alerts, models); Mongo helper in `plugins/base/mongo.py`.
 - Cloud replication cadence/collections are controlled inside `OP_cloud_sync`.
 - For Airflow hygiene, `op/airflow_cleanup.sh` prunes old logs and DB metadata; adjust paths before running in prod.
 - Keep sensitive keys in environment variables or your secret store; avoid hardcoding API tokens in DAGs.
 
-## Contributing
+## 🤝 Contributing
 See `.github/CONTRIBUTING.md` for workflow and linting expectations.
